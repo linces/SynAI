@@ -21,6 +21,8 @@ def _infer_provider(model: str) -> Optional[str]:
     Usado pelo call_model quando 'provider' não está explícito.
     """
     m = model.lower()
+    if m.startswith("nvidia/") or "nemotron" in m:
+        return "nvidia"
     if "gemini" in m:       return "google"
     if "/" in m:            return "openrouter"
     if "claude" in m:       return "anthropic"
@@ -59,9 +61,9 @@ class SynRuntime:
         print(f"[SynAI] Politica de roteamento: '{self.policy}' - {RouterEngine.describe_policy(self.policy)}")
 
         if real:
-            # Auto-registra todos os 8 drivers padrão do SynAI v1.6
+            # Auto-registra todos os 9 drivers padrão do SynAI
             from synai.providers import (
-                DeepSeekDriver, OpenRouterDriver, GroqDriver, OllamaDriver,
+                DeepSeekDriver, OpenRouterDriver, GroqDriver, NvidiaDriver, OllamaDriver,
                 GrokDriver, GoogleDriver, OpenAIDriver, AnthropicDriver
             )
             # Ativar prefer_free no OpenRouter quando a política for zero-cost
@@ -69,6 +71,7 @@ class SynRuntime:
             self.register_llm_provider("deepseek", DeepSeekDriver())
             self.register_llm_provider("openrouter", OpenRouterDriver(prefer_free=prefer_free))
             self.register_llm_provider("groq", GroqDriver())
+            self.register_llm_provider("nvidia", NvidiaDriver())
             self.register_llm_provider("ollama", OllamaDriver())
             self.register_llm_provider("grok", GrokDriver())
             self.register_llm_provider("google", GoogleDriver())

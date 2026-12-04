@@ -53,11 +53,17 @@ MODEL_REGISTRY: dict[str, Tuple[str, str]] = {
     # ── OpenRouter: Llama via OpenRouter (contexto longo) ────────────────────
     "llama-70b-or":        ("openrouter", "meta-llama/llama-3.3-70b-instruct"),
 
-    # ── Groq: Llama & Mixtral (ultra-rápido) ─────────────────────────────────
-    "llama-70b":           ("groq",       "llama-3.3-70b-versatile"),
-    "llama-8b":            ("groq",       "llama-3.1-8b-instant"),
-    "mixtral":             ("groq",       "mixtral-8x7b-32768"),
-    "gemma2":              ("groq",       "gemma2-9b-it"),
+    # ── Groq: Qwen / GPT-OSS / Llama (ultra-rápido) ──────────────────────────
+    "qwen-groq":           ("groq",       "qwen/qwen3.8-27b"),
+    "llama-70b":           ("groq",       "qwen/qwen3.8-27b"),
+    "llama-8b":            ("groq",       "openai/gpt-oss-20b"),
+    "mixtral":             ("groq",       "openai/gpt-oss-120b"),
+    "gemma2":              ("groq",       "llama-3.3-70b-versatile"),
+
+    # ── NVIDIA NIM (Free Tier 2026) ───────────────────────────────────────────
+    "nemotron-lightning":  ("nvidia",     "nvidia/nemotron-3.5-lightning-30b-a3b"),
+    "nemotron-ultra":      ("nvidia",     "nvidia/nemotron-3-ultra-550b-a55b"),
+    "mistral-large-4":     ("nvidia",     "mistralai/mistral-large-4-1t-a52b"),
 
     # ── Anthropic ────────────────────────────────────────────────────────────
     "claude-sonnet":       ("anthropic",  "claude-sonnet-4-5"),

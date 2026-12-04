@@ -37,6 +37,7 @@ from typing import List, Optional
 # Sufixo :free = sem custo, rate-limitado mas funcional.
 # ─────────────────────────────────────────────────────────────────────────────
 OPENROUTER_FREE_MODELS: List[str] = [
+    "openrouter/free",
     "meta-llama/llama-3.3-70b-instruct:free",
     "meta-llama/llama-3.2-3b-instruct:free",
     "qwen/qwen3-next-80b-a3b-instruct:free",
@@ -50,12 +51,11 @@ OPENROUTER_FREE_MODELS: List[str] = [
     "cohere/north-mini-code:free",
     "liquid/lfm-2.5-1.2b-thinking:free",
     "liquid/lfm-2.5-1.2b-instruct:free",
-    "openrouter/free",
 ]
 
 # Melhor modelo free por categoria
 OPENROUTER_FREE_BEST: dict = {
-    "geral":      "meta-llama/llama-3.3-70b-instruct:free",
+    "geral":      "openrouter/free",
     "code":       "qwen/qwen3-coder:free",
     "reasoning":  "openrouter/free",
     "fast":       "meta-llama/llama-3.2-3b-instruct:free",
@@ -77,11 +77,12 @@ POLICY_CHAINS: dict[str, List[str]] = {
 
     # ── FREE ─────────────────────────────────────────────────────────────────
     # Zero custo garantido. Nunca toca em APIs pagas.
-    # Ollama primeiro (local), OpenRouter free tier, Groq free tier.
+    # Ollama primeiro (local), NVIDIA NIM free tier, Groq LPU, OpenRouter free router.
     "free": [
         "ollama",       # local — gratuito, soberano
-        "openrouter",   # hub free tier: Llama/Qwen/Gemma/DeepSeek grátis
-        "groq",         # Llama via Groq — free tier ultra-rápido
+        "nvidia",       # NVIDIA NIM free tier (Nemotron / Mistral / Gemma)
+        "groq",         # Qwen / GPT-OSS / Llama via Groq LPU
+        "openrouter",   # hub free tier (:free / openrouter/free)
     ],
 
     # ── LOCAL ─────────────────────────────────────────────────────────────────
@@ -91,17 +92,17 @@ POLICY_CHAINS: dict[str, List[str]] = {
     ],
 
     # ── BALANCED ──────────────────────────────────────────────────────────────
-    # OpenRouter como hub central (80% das chamadas vão aqui).
-    # Ollama como aquecedor local, premium como última opção.
+    # OpenRouter + NVIDIA + Groq como hubs sem custo/baixo custo, premium como última opção.
     "balanced": [
         "ollama",       # 1. Local — zero custo
-        "openrouter",   # 2. Hub: Qwen/Llama/Mistral/DeepSeek/Gemma (free + paid)
-        "groq",         # 3. Groq — ultra-rápido, free tier generoso
-        "deepseek",     # 4. DeepSeek — custo extraordinário (~$0.14/1M)
-        "google",       # 5. Gemini Flash — rápido, barato, 1M ctx
-        "openai",       # 6. GPT — robusto, amplamente testado
-        "anthropic",    # 7. Claude — premium, melhor raciocínio geral
-        "grok",         # 8. Grok — alternativa xAI
+        "nvidia",       # 2. NVIDIA NIM free tier
+        "openrouter",   # 3. Hub: Qwen/Llama/Mistral/DeepSeek/Gemma (free + paid)
+        "groq",         # 4. Groq — ultra-rápido, free tier generoso
+        "deepseek",     # 5. DeepSeek — custo extraordinário (~$0.14/1M)
+        "google",       # 6. Gemini Flash — rápido, barato, 1M ctx
+        "openai",       # 7. GPT — robusto, amplamente testado
+        "anthropic",    # 8. Claude — premium, melhor raciocínio geral
+        "grok",         # 9. Grok — alternativa xAI
     ],
 
     # ── PREMIUM ───────────────────────────────────────────────────────────────
@@ -123,7 +124,8 @@ POLICY_CHAINS: dict[str, List[str]] = {
     "openrouter_first": [
         "openrouter",   # 1. Hub central — +300 modelos
         "ollama",       # 2. Local — fallback soberano
-        "groq",         # 3. Groq — rápido e free
+        "nvidia",       # 3. NVIDIA NIM free tier
+        "groq",         # 4. Groq — rápido e free
         "deepseek",     # 4. DeepSeek — barato e capaz
         "google",       # 5. Gemini — fallback Google
         "openai",       # 6. GPT — fallback premium

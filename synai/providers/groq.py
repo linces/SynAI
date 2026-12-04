@@ -12,14 +12,14 @@ class GroqDriver:
     """Driver para Groq Cloud — inferência open-source ultra-rápida."""
 
     provider_name = "groq"
-    DEFAULT_MODEL = "llama-3.3-70b-versatile"
+    DEFAULT_MODEL = "qwen/qwen3.8-27b"
 
-    # Modelos disponíveis via Groq (gratuitos no free tier)
+    # Modelos disponíveis via Groq (gratuitos no free tier 2026)
     MODELS = [
-        "llama-3.3-70b-versatile",   # Llama 3.3 70B — melhor custo-benefício
-        "llama-3.1-8b-instant",       # Ultra-rápido, menor qualidade
-        "mixtral-8x7b-32768",         # Mixtral MoE — bom para tarefas longas
-        "gemma2-9b-it",               # Google Gemma2 — leve e capaz
+        "qwen/qwen3.8-27b",
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+        "llama-3.3-70b-versatile",
     ]
 
     def __init__(self, api_key: Optional[str] = None):
@@ -50,15 +50,35 @@ class GroqDriver:
         temperature: float = 0.7,
         **kwargs,
     ) -> str:
-        """Gera resposta via Groq Cloud."""
+        """Gera resposta via Groq Cloud com failover em modelo indisponivel ou bloqueado."""
         client = self._get_client()
-        resp = await client.chat.completions.create(
-            model=model,
-            messages=[{"role": "user", "content": prompt}],
-            max_tokens=max_tokens,
-            temperature=temperature,
-        )
-        return resp.choices[0].message.content or ""
+        candidates = [model] + [m for m in self.MODELS if m != model]
+        for idx, cand in enumerate(candidates):
+            try:
+                resp = await client.chat.completions.create(
+                    model=cand,
+                    messages=[{"role": "user", "content": prompt}],
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                )
+                return resp.choices[0].message.content or ""
+            except Exception as exc:
+                lower = str(exc).lower()
+                is_model_dead = any(
+                    k in lower
+                    for k in (
+                        "model_permission_blocked",
+                        "blocked at the project level",
+                        "model_not_found",
+                        "decommissioned",
+                        "404",
+                        "410",
+                    )
+                )
+                if is_model_dead and idx < len(candidates) - 1:
+                    continue
+                raise
+        return ""
 
     async def get_embedding(self, text: str) -> Optional[list[float]]:
         """Groq não possui API de embeddings."""

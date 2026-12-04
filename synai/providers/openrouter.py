@@ -19,7 +19,7 @@ class OpenRouterDriver:
     provider_name = "openrouter"
     BASE_URL = "https://openrouter.ai/api/v1"
     DEFAULT_MODEL = "qwen/qwen-2.5-72b-instruct"
-    DEFAULT_FREE_MODEL = "meta-llama/llama-3.3-70b-instruct:free"
+    DEFAULT_FREE_MODEL = "openrouter/free"
 
     # Modelos recomendados (slugs válidos no OpenRouter)
     RECOMMENDED = {
@@ -33,6 +33,7 @@ class OpenRouterDriver:
 
     # Catálogo de modelos gratuitos do OpenRouter (:free = sem custo)
     FREE_MODELS: list = [
+        "openrouter/free",
         "meta-llama/llama-3.3-70b-instruct:free",
         "meta-llama/llama-3.2-3b-instruct:free",
         "qwen/qwen3-next-80b-a3b-instruct:free",
@@ -46,12 +47,11 @@ class OpenRouterDriver:
         "cohere/north-mini-code:free",
         "liquid/lfm-2.5-1.2b-thinking:free",
         "liquid/lfm-2.5-1.2b-instruct:free",
-        "openrouter/free",
     ]
 
     # Melhor modelo free por categoria
     FREE_BEST: dict = {
-        "geral":     "meta-llama/llama-3.3-70b-instruct:free",
+        "geral":     "openrouter/free",
         "code":      "qwen/qwen3-coder:free",
         "reasoning": "openrouter/free",
         "fast":      "meta-llama/llama-3.2-3b-instruct:free",
@@ -93,24 +93,33 @@ class OpenRouterDriver:
         """Gera resposta via OpenRouter (qualquer modelo disponível no gateway)."""
         # Se prefer_free e o modelo não tem :free, tenta versao free primeiro
         resolved_model = model
-        if self.prefer_free and ":free" not in model:
-            free_candidate = model + ":free"
-            if free_candidate in self.FREE_MODELS:
-                resolved_model = free_candidate
+        effective_max_tokens = int(max_tokens)
+        if self.prefer_free:
+            effective_max_tokens = min(effective_max_tokens, 750)
+            if ":free" not in model and model != "openrouter/free":
+                free_candidate = model + ":free"
+                resolved_model = free_candidate if free_candidate in self.FREE_MODELS else self.DEFAULT_FREE_MODEL
                 print(f"   [OpenRouter] prefer_free: usando '{resolved_model}' em vez de '{model}'")
 
         payload = {
             "model": resolved_model,
             "messages": [{"role": "user", "content": prompt}],
-            "max_tokens": max_tokens,
+            "max_tokens": effective_max_tokens,
             "temperature": temperature,
         }
-        async with httpx.AsyncClient(timeout=90.0) as client:
+        async with httpx.AsyncClient(timeout=20.0) as client:
             resp = await client.post(
                 f"{self.BASE_URL}/chat/completions",
                 headers=self._headers(),
                 json=payload,
             )
+            if resp.status_code == 402 and effective_max_tokens > 256:
+                retry_payload = {**payload, "max_tokens": 256}
+                resp = await client.post(
+                    f"{self.BASE_URL}/chat/completions",
+                    headers=self._headers(),
+                    json=retry_payload,
+                )
             if resp.status_code >= 400:
                 try:
                     error_data = resp.json()

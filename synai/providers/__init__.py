@@ -10,7 +10,8 @@ Providers disponíveis:
     google      → GoogleDriver     (Gemini)
     deepseek    → DeepSeekDriver   (DeepSeek Chat / Coder / Reasoner)
     openrouter  → OpenRouterDriver (Qwen, Mistral, Llama, 300+ modelos)
-    groq        → GroqDriver       (Llama ultra-rápido)
+    groq        → GroqDriver       (Llama / Qwen / GPT-OSS ultra-rápido)
+    nvidia      → NvidiaDriver     (NVIDIA NIM Nemotron / Mistral / Gemma)
     ollama      → OllamaDriver     (Local soberano)
     grok        → GrokDriver       (xAI Grok)
 """
@@ -18,6 +19,7 @@ Providers disponíveis:
 from .deepseek import DeepSeekDriver
 from .openrouter import OpenRouterDriver
 from .groq import GroqDriver
+from .nvidia import NvidiaDriver
 from .ollama import OllamaDriver
 from .grok import GrokDriver
 from .google import GoogleDriver
@@ -28,6 +30,7 @@ __all__ = [
     "DeepSeekDriver",
     "OpenRouterDriver",
     "GroqDriver",
+    "NvidiaDriver",
     "OllamaDriver",
     "GrokDriver",
     "GoogleDriver",
