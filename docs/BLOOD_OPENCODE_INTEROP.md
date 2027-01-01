@@ -13,7 +13,7 @@ This study relies exclusively on public official sources. Zero external code is 
 
 ## Side-by-Side Comparison
 
-| Dimension | SynAI (`v1.9.1`) | Blood (`anomalyco/blood`) | OpenCode (`opencode.ai`) |
+| Dimension | SynAI (`v1.10.0`) | Blood (`anomalyco/blood`) | OpenCode (`opencode.ai`) |
 | :--- | :--- | :--- | :--- |
 | **Role** | Declarative Python DSL for orchestrating multi-LLM pipelines with fallback routing. | Compiled systems language (LLVM/WASM) built for AI coding agents. | Terminal/desktop AI coding agent with MCP support and 200+ models. |
 | **License / status** | OSS (`linces/SynAI`), Python `3.10+`. | MIT, pre-alpha (crypto/TLS unaudited per official README). | OSS, active terminal agent. |
@@ -27,10 +27,11 @@ Because each tool owns a distinct layer, they cooperate cleanly with zero hard c
 1. **UX / Editor Layer (`OpenCode`):**
    - `export_opencode_skill_file(target_dir)` writes `.opencode/skills/synai/SKILL.md` and `opencode.jsonc` (`enabled: true`, `["python", "-m", "synai.mcp_server"]`).
 2. **Orchestration & Policy Layer (`SynAI`):**
-   - Declares agent capabilities, semantic model profiles, and explicit `needs` (`llm`, `fs`, `network`, `clock`, `mcp`, `shell`).
-   - Enforces least privilege via `validate_manifest_effects(manifest, allowed_effects)`.
+   - Declares agent capabilities, semantic model profiles, and explicit `needs` (`llm`, `fs`, `fs:read`, `fs:write`, `network`, `clock`, `mcp`, `shell`).
+   - Enforces static least privilege and opt-in verifier DAG gates via `validate_manifest_effects(manifest, allowed_effects, require_verifier_before)`.
    - Exchanges pipelines via portable JSON (`synai-agent-manifest/v1`).
    - Emits clean-room `.blood` interface skeletons via `export_blood_contract_stub(manifest)`.
+   - **Explicit boundary (confused-deputy note):** SynAI checks static declarations before execution and does not attenuate or sandbox external MCP servers at runtime. Runtime enforcement belongs in an adjacent tool firewall (such as HOL Guard, Apache-2.0) or OS/container sandbox.
 3. **Deterministic Verification Layer (`Blood CLI`):**
    - `run_blood_check(path, mode="check"|"test")` invokes `blood` with an argument list (`shell=False`) and gracefully returns `blood_not_installed` if absent.
    - `parse_blood_check_output()` + `check_and_repair_loop()` feed structured compiler errors into a capped retry loop.

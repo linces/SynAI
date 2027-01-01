@@ -1,4 +1,4 @@
-# SynAI (`v1.9.1`)
+# SynAI (`v1.10.0`)
 
 [![CI](https://github.com/linces/SynAI/actions/workflows/ci.yml/badge.svg)](https://github.com/linces/SynAI/actions/workflows/ci.yml)
 
@@ -18,7 +18,7 @@ synai export-blood-stub examples/demo.synai --project demo
 synai-mcp
 ```
 
-## Principais Recursos (`v1.9.1`)
+## Principais Recursos (`v1.10.0`)
 
 - **9 drivers e catálogo 2026/2027:** Anthropic, OpenAI (`gpt-4.1`, `o3-mini`, `o4-mini`, `gpt-5`), Google Gemini, xAI Grok (`grok-4`), DeepSeek (`deepseek-v4`, `deepseek-v4-pro`, `deepseek-reasoner`), OpenRouter (`qwen4-max`, `qwen-3.8`, `qwen3-coder`, `glm-5.4`, `glm-5.3`, `kimi-k2`, `llama-4-maverick`, `llama-4-scout`, `mistral-medium-3`), Groq, Ollama (local) e NVIDIA NIM (`NvidiaDriver`). Os perfis `best-coder`/`best-reasoner` priorizam DeepSeek V4 Pro -> GLM 5.4 -> Qwen 4 Max antes de provedores pagos opcionais.
 - **Perfis semânticos de modelo:** roteie por intenção (`best-coder`, `best-reasoner`, `best-fast`, `best-free`, `best-rag`, `best-writer`, `best-local`, `auto`) sem fixar IDs no código.
@@ -26,14 +26,15 @@ synai-mcp
 - **Squads e memória limitada (`synai/squad.py`):** `AgentIdentity` com `needs` explícitos, `MemoryBuffer` FIFO e `SquadRegistry` filtrando por capacidade e `allowed_effects`.
 - **Ponte clean-room Blood & OpenCode (`synai/bridges/blood_opencode.py`):**
   - `export_agent_manifest` / `import_agent_manifest` (`synai-agent-manifest/v1`)
-  - `validate_manifest_effects` (trava de menor privilégio para `llm`, `fs`, `network`, `clock`, `mcp`, `shell`)
-  - `export_blood_contract_stub` (esqueleto clean-room `.blood` com `namespace`, `pub struct`, `needs { ... }`, `fails { BridgeError }`)
+  - `validate_manifest_effects` (trava estática de menor privilégio para `llm`, `fs`, `fs:read`, `fs:write`, `network`, `clock`, `mcp`, `shell` + gate opt-in `require_verifier_before` no DAG)
+  - `export_blood_contract_stub` (esqueleto clean-room `.blood` com `namespace`, `pub struct`, `needs { ... }`, `fails { BridgeError }`, `FileSystemRead`/`FileSystemWrite`)
   - `parse_blood_check_output` + `check_and_repair_loop` (diagnósticos estruturados + loop limitado de correção)
   - `export_opencode_skill_file` (grava `.opencode/skills/synai/SKILL.md` e `opencode.jsonc`)
   - `run_blood_check` (lista de argumentos, `shell=False`, fallback previsível `blood_not_installed`)
 - **Verificação real no CI com Blood `0.0.30` (`blood check` + `blood lint` estritos):** o GitHub Actions cria um pacote real via `blood new`, copia o stub `.blood` gerado (`@derive(Copy)` + guard ativo `BridgeError`) e valida ambos os comandos em todo push e tag.
 - **Gate automático de qualidade (`scripts/check_quality.py`):** varre todos os `.py`/`.md`/`.synai`/`.blood` contra segredos, emojis, `shell=True` e clichês de LLM.
-- **Servidor MCP stdio zero-dependência (`synai/mcp_server.py`):** servidor JSON-RPC 2.0 (`synai-mcp`) expondo 7 tools para agentes de terminal.
+- **Servidor MCP stdio zero-dependência (`synai/mcp_server.py`):** servidor JSON-RPC 2.0 (`synai-mcp`) expondo 7 tools (6 puras/em memória + `synai_blood_check` em subprocesso com `shell=False`).
+- **Fronteira honesta em 3 camadas:** o SynAI valida estaticamente o DAG, os efeitos declarados e nós verificadores *antes* da execução; ele **não** faz sandbox nem atenuação de capacidade dentro de tools MCP externas em runtime. Use junto com um firewall de runtime (ex.: **HOL Guard**, `contributions/mcp-servers/mcp.synai.json`) ou isolamento de SO/container.
 
 ## Perfis de Modelo
 
@@ -55,6 +56,7 @@ synai-mcp
 | Manual de Agentes | [docs/AGENT_MANUAL.md](docs/AGENT_MANUAL.md) | [docs/AGENT_MANUAL.pt-BR.md](docs/AGENT_MANUAL.pt-BR.md) |
 | Interop Blood & OpenCode | [docs/BLOOD_OPENCODE_INTEROP.md](docs/BLOOD_OPENCODE_INTEROP.md) | [docs/BLOOD_OPENCODE_INTEROP.pt-BR.md](docs/BLOOD_OPENCODE_INTEROP.pt-BR.md) |
 | Triagem Público vs Privado | [docs/PUBLIC_VS_PRIVATE_TRIAGE.md](docs/PUBLIC_VS_PRIVATE_TRIAGE.md) | — |
+| Roadmap | [docs/roadmap.md](docs/roadmap.md) | [docs/roadmap.md](docs/roadmap.md) |
 | Guia de Exemplos | [examples/README.md](examples/README.md) | [examples/README.md](examples/README.md) |
 
 ## Segurança

@@ -1,4 +1,4 @@
-# SynAI (`v1.9.1`)
+# SynAI (`v1.10.0`)
 
 [![CI](https://github.com/linces/SynAI/actions/workflows/ci.yml/badge.svg)](https://github.com/linces/SynAI/actions/workflows/ci.yml)
 
@@ -18,7 +18,7 @@ synai export-blood-stub examples/demo.synai --project demo
 synai-mcp
 ```
 
-## Key Features (`v1.9.1`)
+## Key Features (`v1.10.0`)
 
 - **9 provider drivers & 2026/2027 model catalog:** Anthropic, OpenAI (`gpt-4.1`, `o3-mini`, `o4-mini`, `gpt-5`), Google Gemini, xAI Grok (`grok-4`), DeepSeek (`deepseek-v4`, `deepseek-v4-pro`, `deepseek-reasoner`), OpenRouter (`qwen4-max`, `qwen-3.8`, `qwen3-coder`, `glm-5.4`, `glm-5.3`, `kimi-k2`, `llama-4-maverick`, `llama-4-scout`, `mistral-medium-3`), Groq, Ollama (local), and NVIDIA NIM (`NvidiaDriver`). Cost-smart defaults route `best-coder`/`best-reasoner` through DeepSeek V4 Pro -> GLM 5.4 -> Qwen 4 Max before opt-in proprietary keys.
 - **Semantic model profiles:** route by intent (`best-coder`, `best-reasoner`, `best-fast`, `best-free`, `best-rag`, `best-writer`, `best-local`, `auto`) instead of hardcoding model IDs.
@@ -26,14 +26,15 @@ synai-mcp
 - **Squads & bounded memory (`synai/squad.py`):** `AgentIdentity` with declared `needs`, FIFO `MemoryBuffer`, and `SquadRegistry` filtering by capability and `allowed_effects`.
 - **Blood & OpenCode clean-room bridge (`synai/bridges/blood_opencode.py`):**
   - `export_agent_manifest` / `import_agent_manifest` (`synai-agent-manifest/v1`)
-  - `validate_manifest_effects` (least-privilege runtime guard across `llm`, `fs`, `network`, `clock`, `mcp`, `shell`)
-  - `export_blood_contract_stub` (clean-room `.blood` skeleton with `namespace`, `pub struct`, `needs { ... }`, `fails { BridgeError }`)
+  - `validate_manifest_effects` (least-privilege static guard across `llm`, `fs`, `fs:read`, `fs:write`, `network`, `clock`, `mcp`, `shell`, plus opt-in `require_verifier_before` DAG gate)
+  - `export_blood_contract_stub` (clean-room `.blood` skeleton with `namespace`, `pub struct`, `needs { ... }`, `fails { BridgeError }`, `FileSystemRead`/`FileSystemWrite`)
   - `parse_blood_check_output` + `check_and_repair_loop` (structured compiler diagnostics + capped retry loop)
   - `export_opencode_skill_file` (writes `.opencode/skills/synai/SKILL.md` and `opencode.jsonc`)
   - `run_blood_check` (argument-list invocation, `shell=False`, graceful `blood_not_installed`)
 - **Real Blood `0.0.30` CI verification (strict `blood check` + `blood lint`):** GitHub Actions scaffolds a real package via `blood new`, injects the generated `.blood` contract stub (`@derive(Copy)` + active `BridgeError` guard), and enforces both `blood check` and `blood lint` on every push and tag.
 - **Auto-discovery quality gate (`scripts/check_quality.py`):** scans every tracked `.py`/`.md`/`.synai`/`.blood` file for leaked secrets, emojis, `shell=True`, and banned LLM clichés.
-- **Zero-dependency MCP stdio server (`synai/mcp_server.py`):** JSON-RPC 2.0 server (`synai-mcp`) exposing 7 tools for terminal agents.
+- **Zero-dependency MCP stdio server (`synai/mcp_server.py`):** JSON-RPC 2.0 server (`synai-mcp`) exposing 7 tools (6 pure/in-memory + `synai_blood_check` subprocess via `shell=False`).
+- **Honest 3-layer security boundary:** SynAI validates the static DAG, declared effects, and optional verifier predecessors *before* execution; it does **not** sandbox or attenuate external MCP tools at runtime. Pair `synai-mcp` with a runtime firewall (e.g., **HOL Guard**, `contributions/mcp-servers/mcp.synai.json`) or OS/container isolation.
 
 ## Model Profiles
 
@@ -80,6 +81,7 @@ print([m.identity.name for m in only_llm])
 | Agent Manual | [docs/AGENT_MANUAL.md](docs/AGENT_MANUAL.md) | [docs/AGENT_MANUAL.pt-BR.md](docs/AGENT_MANUAL.pt-BR.md) |
 | Blood & OpenCode Interop | [docs/BLOOD_OPENCODE_INTEROP.md](docs/BLOOD_OPENCODE_INTEROP.md) | [docs/BLOOD_OPENCODE_INTEROP.pt-BR.md](docs/BLOOD_OPENCODE_INTEROP.pt-BR.md) |
 | Public vs Private Triage | [docs/PUBLIC_VS_PRIVATE_TRIAGE.md](docs/PUBLIC_VS_PRIVATE_TRIAGE.md) | — |
+| Roadmap | [docs/roadmap.md](docs/roadmap.md) | [docs/roadmap.md](docs/roadmap.md) |
 | Examples Guide | [examples/README.md](examples/README.md) | [examples/README.md](examples/README.md) |
 
 ## Testing
@@ -91,6 +93,7 @@ pytest -q tests/test_mcp_and_cli.py
 pytest -q tests/test_blood_contracts_v18.py
 pytest -q tests/test_synai_pipeline_cli.py
 pytest -q tests/test_audit_fixes_v191.py
+pytest -q tests/test_effects_v110.py
 python scripts/check_quality.py
 ```
 

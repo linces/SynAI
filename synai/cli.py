@@ -215,13 +215,15 @@ def export_manifest_cmd(file_path, output, project):
 
 @cli.command(name='validate-effects')
 @click.argument('file_path')
-@click.option('--allow', default='llm', help='Comma-separated allowlist (e.g. llm,fs,network).')
-def validate_effects_cmd(file_path, allow):
-    """Fail if any agent declares effects outside the allowlist (least privilege)."""
+@click.option('--allow', default='llm', help='Comma-separated allowlist (e.g. llm,fs:read,network).')
+@click.option('--require-verifier-before', default='', help='Comma-separated protected effects requiring a verifier predecessor (e.g. fs:write,shell).')
+def validate_effects_cmd(file_path, allow, require_verifier_before):
+    """Fail if any agent exceeds allowed effects or misses a required verifier stage."""
     ast = _load_ast_file(file_path)
     man = export_agent_manifest(ast)
     allowed = tuple(x.strip() for x in str(allow or '').split(',') if x.strip())
-    res = validate_manifest_effects(man, allowed_effects=allowed)
+    req_ver = tuple(x.strip() for x in str(require_verifier_before or '').split(',') if x.strip())
+    res = validate_manifest_effects(man, allowed_effects=allowed, require_verifier_before=req_ver)
     click.echo(json.dumps(res, indent=2, ensure_ascii=False))
     if not res['ok']:
         raise SystemExit(1)

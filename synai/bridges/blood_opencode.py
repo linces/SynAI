@@ -17,7 +17,18 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 
+from ..squad import effect_is_allowed
+
+
 MANIFEST_SCHEMA = "synai-agent-manifest/v1"
+
+
+def _is_verifier_node(agent: Dict[str, Any]) -> bool:
+    ag_type = str(agent.get("agent_type") or "").strip().upper()
+    if ag_type in ("VERIFIER", "AUDITOR"):
+        return True
+    caps = {str(c).strip().lower() for c in (agent.get("capabilities") or []) if str(c).strip()}
+    return bool(caps & {"verify", "verifier", "review", "audit"})
 
 
 def _infer_effects(agent_props: Dict[str, Any], *, agent_type: str = "LLM") -> List[str]:
@@ -258,23 +269,66 @@ def validate_manifest_effects(
     manifest: Dict[str, Any],
     *,
     allowed_effects: Tuple[str, ...] = ("llm",),
+    require_verifier_before: Tuple[str, ...] = (),
 ) -> Dict[str, Any]:
-    """Enforces least-privilege effect boundaries across every agent in a manifest."""
+    """Enforces least-privilege effect boundaries and optional verifier gates.
+
+    - Supports granular ``fs:read`` / ``fs:write`` alongside coarse legacy ``fs``
+      (conservative: allowing only ``fs:read`` denies both ``fs:write`` and ``fs``).
+    - When ``require_verifier_before`` is provided (e.g. ``("fs:write", "shell")``),
+      every agent declaring a protected effect must have at least one incoming edge
+      from a verifier node (``agent_type`` in ``VERIFIER``/``AUDITOR`` or capabilities
+      containing ``verify``/``verifier``/``review``/``audit``).
+    """
     if not isinstance(manifest, dict) or manifest.get("schema") != MANIFEST_SCHEMA:
         raise ValueError(f"Expected manifest schema '{MANIFEST_SCHEMA}'.")
     allowed = {str(eff).strip().lower() for eff in allowed_effects if str(eff).strip()}
+    req_ver = {str(eff).strip().lower() for eff in require_verifier_before if str(eff).strip()}
+
+    agents = list(manifest.get("agents") or [])
+    by_id = {str(ag.get("id") or "").strip(): ag for ag in agents if str(ag.get("id") or "").strip()}
+    incoming_by_target: Dict[str, List[str]] = {}
+    for edge in manifest.get("edges") or []:
+        src = str(edge.get("from") or "").strip()
+        dst = str(edge.get("to") or "").strip()
+        if src and dst:
+            incoming_by_target.setdefault(dst, []).append(src)
+
     violations: List[Dict[str, Any]] = []
-    for ag in manifest.get("agents") or []:
+    verifier_violations: List[Dict[str, Any]] = []
+    for ag in agents:
         ag_id = str(ag.get("id") or "unknown")
         needs = [str(n).strip().lower() for n in (ag.get("needs") or []) if str(n).strip()]
-        denied = sorted(set(needs) - allowed)
+        denied = sorted({eff for eff in needs if not effect_is_allowed(eff, allowed)})
         if denied:
             violations.append({"agent": ag_id, "denied_effects": denied, "declared_needs": needs})
+        if req_ver:
+            needs_check = set(needs)
+            protected_hits = sorted(
+                {
+                    eff
+                    for eff in needs_check
+                    if eff in req_ver or (eff == "fs" and "fs:write" in req_ver)
+                }
+            )
+            if protected_hits:
+                preds = incoming_by_target.get(ag_id, [])
+                has_verifier = any(p in by_id and _is_verifier_node(by_id[p]) for p in preds)
+                if not has_verifier:
+                    verifier_violations.append(
+                        {
+                            "agent": ag_id,
+                            "missing_verifier_for": protected_hits,
+                            "declared_needs": needs,
+                        }
+                    )
     return {
-        "ok": len(violations) == 0,
+        "ok": len(violations) == 0 and len(verifier_violations) == 0,
         "allowed_effects": sorted(allowed),
-        "checked_agents": len(manifest.get("agents") or []),
+        "require_verifier_before": sorted(req_ver),
+        "checked_agents": len(agents),
         "violations": violations,
+        "verifier_violations": verifier_violations,
     }
 
 
@@ -290,6 +344,8 @@ def _effect_to_blood_name(eff: str) -> str:
     mapping = {
         "llm": "LlmClient",
         "fs": "FileSystem",
+        "fs:read": "FileSystemRead",
+        "fs:write": "FileSystemWrite",
         "network": "Network",
         "clock": "Clock",
         "mcp": "McpBridge",

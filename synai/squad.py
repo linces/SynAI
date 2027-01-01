@@ -11,7 +11,23 @@ from dataclasses import dataclass, field
 from typing import Any, Deque, Dict, List, Optional, Tuple
 
 
-VALID_EFFECTS = ("llm", "fs", "network", "clock", "mcp", "shell")
+VALID_EFFECTS = ("llm", "fs", "fs:read", "fs:write", "network", "clock", "mcp", "shell")
+
+
+def effect_is_allowed(effect: str, allowed_effects: Tuple[str, ...] | set[str]) -> bool:
+    """Least-privilege effect check with conservative fs hierarchy.
+
+    - ``allowed`` containing ``"fs"`` permits ``"fs"``, ``"fs:read"``, and ``"fs:write"``.
+    - ``allowed`` containing only ``"fs:read"`` permits ``"fs:read"`` and denies
+      both ``"fs:write"`` and coarse legacy ``"fs"``.
+    """
+    eff = str(effect or "").strip().lower()
+    allowed = {str(x).strip().lower() for x in allowed_effects if str(x).strip()}
+    if eff in allowed:
+        return True
+    if eff in ("fs:read", "fs:write") and "fs" in allowed:
+        return True
+    return False
 
 
 @dataclass
@@ -134,7 +150,7 @@ class SquadRegistry:
             caps_low = {c.lower() for c in member.identity.capabilities}
             if cap and cap not in caps_low:
                 continue
-            if allowed is not None and not set(member.identity.needs).issubset(allowed):
+            if allowed is not None and not all(effect_is_allowed(eff, allowed) for eff in member.identity.needs):
                 continue
             matched.append(member)
         return matched

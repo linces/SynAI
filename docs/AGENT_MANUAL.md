@@ -1,4 +1,4 @@
-# SynAI Agent Manual (`v1.9.1`)
+# SynAI Agent Manual (`v1.10.0`)
 
 **English** | [Português (BR)](AGENT_MANUAL.pt-BR.md)
 
@@ -8,7 +8,7 @@ Operational manual for CLI agents (OpenCode, Blood agents, or custom scripts) in
 
 1. **Validate syntax & DAG cycles:** run `synai check <file.synai>` (or MCP `synai_check_graph`) before calling any paid LLM.
 2. **Export portable manifest:** run `synai export-manifest <file.synai> --project <name>` to produce `synai-agent-manifest/v1`.
-3. **Enforce least-privilege effects:** run `synai validate-effects <file.synai> --allow llm` (add `fs`, `network`, `clock`, `mcp`, `shell` only when required).
+3. **Enforce least-privilege effects (and optional verifier gates):** run `synai validate-effects <file.synai> --allow llm,fs:read` (use `fs:write`, `network`, `clock`, `mcp`, `shell` only when required; legacy `fs` is conservatively denied when only `fs:read` is allowed). Add `--require-verifier-before fs:write,shell` to require an explicit `VERIFIER`/`AUDITOR` (or `verify`/`review`/`audit` capability) predecessor in the DAG before write/shell nodes.
 4. **Route via semantic profiles:** prefer `best-free`, `best-local`, `best-fast`, `best-coder`, or `best-reasoner` instead of hardcoded vendor models.
 5. **Close the loop with deterministic checks:** when editing Blood modules, export a contract stub (`synai export-blood-stub`) and run `check_and_repair_loop()` with a tight retry budget (`max_retries=2`).
 
@@ -21,7 +21,7 @@ Operational manual for CLI agents (OpenCode, Blood agents, or custom scripts) in
 | `synai link <val.synx>` | Link DAG & reject cycles (`edges="links"`) | None |
 | `synai check <file.synai\|.synx>` | Parse + validate + cycle check in one step | None |
 | `synai export-manifest <file> [--project] [-o]` | Export `synai-agent-manifest/v1` JSON | None |
-| `synai validate-effects <file> --allow llm,fs` | Exit `1` if any agent exceeds allowed `needs` | None |
+| `synai validate-effects <file> --allow llm,fs:read [--require-verifier-before fs:write,shell]` | Exit `1` if any agent exceeds allowed `needs` or misses a verifier predecessor | None |
 | `synai export-blood-stub <file> [--project] [-o]` | Emit clean-room `.blood` contract stub | None |
 | `synai run <val.synx> [--real] [--policy free] [--api-key] [--xai-key] [--google-key]` | Execute workflow (topological check, single event loop, mock by default) | Only with `--real` |
 | `synai-mcp` | Start zero-dependency stdio MCP server | None |
@@ -37,7 +37,7 @@ Run `python -m synai.mcp_server` (or `synai-mcp`) using newline-delimited JSON-R
 | `synai_route_profile` | `profile?` | Resolved model chain + available profiles |
 | `synai_blood_check` | `target_path`, `mode?` (`check`\|`test`) | Structured CLI result (`shell=False`) |
 | `synai_generate_opencode_config` | none | Ready `opencode.jsonc` (`enabled: true`) |
-| `synai_validate_effects` | `source`, `allowed_effects?` | `ok`, `checked_agents`, `violations[]` |
+| `synai_validate_effects` | `source`, `allowed_effects?`, `require_verifier_before?` | `ok`, `checked_agents`, `violations[]`, `verifier_violations[]` |
 | `synai_export_blood_stub` | `source`, `project_name?` | Clean-room `.blood` contract skeleton |
 
 ## 4. OpenCode One-Line Drop-In
@@ -75,3 +75,4 @@ safe = reg.route_by_capability("review", allowed_effects=("llm",))
 - `TOOL` agents never infer the `"llm"` effect automatically; declare only what they need.
 - Run `python scripts/check_quality.py` before opening a PR.
 - Use `MemoryBuffer(max_items=50)` to prevent unbounded prompt growth.
+- **Static vs runtime boundary:** `synai_validate_effects` checks declared `needs` before execution and does not sandbox external MCP tools at runtime. Pair `synai-mcp` with a runtime tool firewall (such as HOL Guard) or OS/container sandboxing for untrusted tools.

@@ -13,7 +13,7 @@ Estudo baseado exclusivamente em fontes públicas oficiais. Zero código externo
 
 ## Comparativo Direto
 
-| Dimensão | SynAI (`v1.9.1`) | Blood (`anomalyco/blood`) | OpenCode (`opencode.ai`) |
+| Dimensão | SynAI (`v1.10.0`) | Blood (`anomalyco/blood`) | OpenCode (`opencode.ai`) |
 | :--- | :--- | :--- | :--- |
 | **Papel** | DSL declarativa Python para pipelines multi-LLM com fallback. | Linguagem de sistemas compilada (LLVM/WASM) pensada para agentes. | Agente de código no terminal/desktop com MCP e 200+ modelos. |
 | **Licença / status** | OSS (`linces/SynAI`), Python `3.10+`. | MIT, pre-alpha (crypto/TLS não auditados segundo README oficial). | OSS, ativo. |
@@ -27,10 +27,11 @@ Como cada ferramenta cobre uma camada diferente, elas cooperam sem acoplamento r
 1. **Camada UX / Editor (`OpenCode`):**
    - `export_opencode_skill_file(target_dir)` grava `.opencode/skills/synai/SKILL.md` e `opencode.jsonc` (`enabled: true`, `["python", "-m", "synai.mcp_server"]`).
 2. **Camada de Orquestração & Política (`SynAI`):**
-   - Declara capacidades, perfis semânticos e efeitos explícitos `needs` (`llm`, `fs`, `network`, `clock`, `mcp`, `shell`).
-   - Aplica menor privilégio via `validate_manifest_effects(manifest, allowed_effects)`.
+   - Declara capacidades, perfis semânticos e efeitos explícitos `needs` (`llm`, `fs`, `fs:read`, `fs:write`, `network`, `clock`, `mcp`, `shell`).
+   - Aplica menor privilégio estático e gate verificador opt-in via `validate_manifest_effects(manifest, allowed_effects, require_verifier_before)`.
    - Troca pipelines em JSON portável (`synai-agent-manifest/v1`).
    - Emite esqueletos `.blood` clean-room via `export_blood_contract_stub(manifest)`.
+   - **Fronteira explícita (nota de *confused deputy*):** o SynAI valida declarações estáticas antes da execução e não faz atenuação/sandbox de servidores MCP externos em runtime. O controle em runtime pertence a um firewall de tool calls adjacente (como o HOL Guard, Apache-2.0) ou sandbox de SO/container.
 3. **Camada de Verificação Determinística (`Blood CLI`):**
    - `run_blood_check(path, mode="check"|"test")` chama `blood` via lista de argumentos (`shell=False`) e retorna `blood_not_installed` de forma previsível se ausente.
    - `parse_blood_check_output()` + `check_and_repair_loop()` alimentam um loop limitado de correção com erros estruturados.

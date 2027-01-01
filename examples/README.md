@@ -1,4 +1,4 @@
-# SynAI Examples (`v1.9.1`)
+# SynAI Examples (`v1.10.0`)
 
 **English** | Português (BR) below
 
@@ -32,7 +32,7 @@ synai export-blood-stub examples/sovereign_pipeline.synai --project sovereign_fl
 
 ## Resumo em Português (BR)
 
-- **`blood_opencode_interop.py`**: demonstração 100% offline da `v1.9.1` (sem chaves de API).
+- **`blood_opencode_interop.py`**: demonstração 100% offline da `v1.10.0` (sem chaves de API).
 - **`demo.synai`**: pipeline de revisão de código com perfis semânticos (`best-reasoner`, `best-coder`, `best-fast`).
 - **`sovereign_pipeline.synai`**: pipeline econômico com fallback automático (`best-free`, `qwen-coder`, `auto`).
 - Use `synai check`, `synai export-manifest`, `synai validate-effects` e `synai export-blood-stub` para inspecionar sem gastar tokens.

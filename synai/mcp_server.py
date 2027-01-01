@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
 """Minimal dependency-free MCP (Model Context Protocol) stdio server for SynAI.
 
-Implements JSON-RPC 2.0 over stdin/stdout (newline-delimited) exposing:
-- synai_export_manifest
-- synai_check_graph
-- synai_route_profile
-- synai_blood_check
-- synai_generate_opencode_config
+Implements JSON-RPC 2.0 over stdin/stdout (newline-delimited) exposing 7 tools:
+- synai_export_manifest (pure/in-memory)
+- synai_check_graph (pure/in-memory)
+- synai_route_profile (pure/in-memory)
+- synai_blood_check (subprocess: `blood check` / `blood test`, shell=False)
+- synai_generate_opencode_config (pure/in-memory)
+- synai_validate_effects (pure/in-memory)
+- synai_export_blood_stub (pure/in-memory)
 
 Usage:
     python -m synai.mcp_server
@@ -31,7 +33,7 @@ from .profiles import MODEL_PROFILES, resolve_model
 from .weave import build_synai
 from .weaver import weave_linker
 
-SERVER_INFO = {"name": "synai-mcp", "version": "1.9.1"}
+SERVER_INFO = {"name": "synai-mcp", "version": "1.10.0"}
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS: List[Dict[str, Any]] = [
@@ -87,12 +89,18 @@ TOOLS: List[Dict[str, Any]] = [
     },
     {
         "name": "synai_validate_effects",
-        "description": "Validate least-privilege declared effects (`needs`) across all agents in a SynAI manifest.",
+        "description": "Validate least-privilege declared effects (`needs`) and optional verifier DAG gates across all agents in a SynAI manifest.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "source": {"type": "string"},
                 "allowed_effects": {"type": "array", "items": {"type": "string"}, "default": ["llm"]},
+                "require_verifier_before": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "default": [],
+                    "description": "Optional protected effects (e.g. fs:write, shell) requiring an incoming edge from a verifier node.",
+                },
             },
             "required": ["source"],
         },
@@ -162,7 +170,12 @@ def _call_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         ast = _load_ast_from_source(str(args.get("source") or ""))
         man = export_agent_manifest(ast)
         allowed = tuple(args.get("allowed_effects") or ["llm"])
-        return validate_manifest_effects(man, allowed_effects=allowed)
+        req_ver = tuple(args.get("require_verifier_before") or ())
+        return validate_manifest_effects(
+            man,
+            allowed_effects=allowed,
+            require_verifier_before=req_ver,
+        )
 
     if name == "synai_export_blood_stub":
         ast = _load_ast_from_source(str(args.get("source") or ""))

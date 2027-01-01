@@ -1,4 +1,4 @@
-# Manual de Agentes do SynAI (`v1.9.1`)
+# Manual de Agentes do SynAI (`v1.10.0`)
 
 [English](AGENT_MANUAL.md) | **Português (BR)**
 
@@ -8,7 +8,7 @@ Guia operacional para agentes de linha de comando (OpenCode, Blood agents ou scr
 
 1. **Validar sintaxe e ciclos no DAG:** execute `synai check <arquivo.synai>` (ou a tool MCP `synai_check_graph`) antes de acionar qualquer LLM paga.
 2. **Exportar manifesto portável:** execute `synai export-manifest <arquivo.synai> --project <nome>` para gerar `synai-agent-manifest/v1`.
-3. **Aplicar menor privilégio de efeitos:** execute `synai validate-effects <arquivo.synai> --allow llm` (libere `fs`, `network`, `clock`, `mcp` ou `shell` apenas quando necessário).
+3. **Aplicar menor privilégio de efeitos (e gate verificador opcional):** execute `synai validate-effects <arquivo.synai> --allow llm,fs:read` (libere `fs:write`, `network`, `clock`, `mcp` ou `shell` apenas quando necessário; o `fs` legado é negado de forma conservadora se só `fs:read` for permitido). Use `--require-verifier-before fs:write,shell` para exigir um predecessor explícito `VERIFIER`/`AUDITOR` (ou capability `verify`/`review`/`audit`) no DAG antes de nós de escrita/execução.
 4. **Rotear por perfil semântico:** prefira `best-free`, `best-local`, `best-fast`, `best-coder` ou `best-reasoner` em vez de fixar nome de modelo.
 5. **Fechar o ciclo com verificação determinística:** ao mexer em módulos Blood, gere o stub de contrato (`synai export-blood-stub`) e use `check_and_repair_loop()` com teto curto (`max_retries=2`).
 
@@ -21,7 +21,7 @@ Guia operacional para agentes de linha de comando (OpenCode, Blood agents ou scr
 | `synai link <val.synx>` | Linka o DAG e rejeita ciclos (`edges="links"`) | Não |
 | `synai check <arquivo.synai\|.synx>` | Parse + validação + ciclos em 1 comando | Não |
 | `synai export-manifest <arquivo> [--project] [-o]` | Exporta `synai-agent-manifest/v1` JSON | Não |
-| `synai validate-effects <arquivo> --allow llm,fs` | Sai com código `1` se exceder `needs` | Não |
+| `synai validate-effects <arquivo> --allow llm,fs:read [--require-verifier-before fs:write,shell]` | Sai com código `1` se exceder `needs` ou faltar nó verificador | Não |
 | `synai export-blood-stub <arquivo> [--project] [-o]` | Gera stub clean-room `.blood` | Não |
 | `synai run <val.synx> [--real] [--policy free] [--api-key] [--xai-key] [--google-key]` | Executa workflow (ordem topológica, event loop único, mock por padrão) | Só com `--real` |
 | `synai-mcp` | Inicia servidor MCP stdio sem dependências extras | Não |
@@ -37,7 +37,7 @@ Execute `python -m synai.mcp_server` (ou `synai-mcp`) com JSON-RPC 2.0 delimitad
 | `synai_route_profile` | `profile?` | Cadeia resolvida + perfis disponíveis |
 | `synai_blood_check` | `target_path`, `mode?` (`check`\|`test`) | Resultado estruturado (`shell=False`) |
 | `synai_generate_opencode_config` | nenhum | `opencode.jsonc` pronto (`enabled: true`) |
-| `synai_validate_effects` | `source`, `allowed_effects?` | `ok`, `checked_agents`, `violations[]` |
+| `synai_validate_effects` | `source`, `allowed_effects?`, `require_verifier_before?` | `ok`, `checked_agents`, `violations[]`, `verifier_violations[]` |
 | `synai_export_blood_stub` | `source`, `project_name?` | Esqueleto clean-room `.blood` |
 
 ## 4. Instalação Rápida no OpenCode
@@ -75,3 +75,4 @@ safe = reg.route_by_capability("review", allowed_effects=("llm",))
 - Agentes `TOOL` não recebem o efeito `"llm"` automaticamente.
 - Rode `python scripts/check_quality.py` antes de abrir um PR.
 - Use `MemoryBuffer(max_items=50)` para evitar crescimento ilimitado de contexto.
+- **Fronteira estático x runtime:** `synai_validate_effects` valida os `needs` declarados antes da execução e não faz sandbox de tools MCP externas em runtime. Combine `synai-mcp` com um firewall de runtime (como o HOL Guard) ou isolamento de SO/container para tools não confiáveis.

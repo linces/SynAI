@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Offline executable example for SynAI v1.9.1 (zero API keys, zero network calls).
+"""Offline executable example for SynAI v1.10.0 (zero API keys, zero network calls).
 
 Demonstrates:
 - SquadRegistry + bounded MemoryBuffer + allowed_effects filtering

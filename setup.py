@@ -2,7 +2,7 @@ from setuptools import setup, find_packages
 
 setup(
     name="synai",
-    version="1.9.1",
+    version="1.10.0",
     packages=find_packages(),
     install_requires=[
         "lark", 
