@@ -25,9 +25,34 @@ jobs:
           pip install -e . pytest
       - name: Run offline unit tests
         run: |
-          pytest -q tests/test_gateway_v4_drivers.py tests/test_v17_consolidation_and_bridge.py tests/test_mcp_and_cli.py tests/test_blood_contracts_v18.py
+          pytest -q tests/test_gateway_v4_drivers.py tests/test_v17_consolidation_and_bridge.py tests/test_mcp_and_cli.py tests/test_blood_contracts_v18.py tests/test_synai_pipeline_cli.py
       - name: Run zero-key interop example
         run: |
           python examples/blood_opencode_interop.py
           synai check examples/demo.synai
           synai check examples/sovereign_pipeline.synai
+          synai export-manifest examples/demo.synai --project demo -o out/demo_manifest.json
+          synai export-blood-stub examples/sovereign_pipeline.synai --project sovereign_flow -o out/sovereign_flow.blood
+
+  blood-check:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install SynAI & emit .blood stub
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          mkdir -p out
+          synai export-blood-stub examples/sovereign_pipeline.synai --project sovereign_flow -o out/sovereign_flow.blood
+          cat out/sovereign_flow.blood
+      - name: Install official Blood CLI (pre-alpha) and check stub
+        run: |
+          curl -fsSL https://blood-lang.org/install.sh | sh
+          export PATH="$HOME/.blood/bin:$PATH"
+          command -v blood || { echo "blood binary not found after install"; exit 1; }
+          blood --version || true
+          blood check out/sovereign_flow.blood
