@@ -1,4 +1,4 @@
-__version__ = "1.6"
+__version__ = "1.7.0"
 
 import os
 from dotenv import load_dotenv
@@ -10,6 +10,14 @@ from .cli import cli
 from .runtime import SynRuntime, FALLBACK_CHAIN
 from .interfaces import LLMProvider
 from .profiles import MODEL_PROFILES, MODEL_REGISTRY, is_profile, resolve_model
+from .squad import AgentIdentity, MemoryBuffer, SquadMember, SquadRegistry
+from .bridges import (
+    export_agent_manifest,
+    import_agent_manifest,
+    generate_opencode_config,
+    generate_agent_skill_md,
+    run_blood_check,
+)
 
 # Providers — imports diretos para conveniência
 from .providers import (
@@ -18,6 +26,7 @@ from .providers import (
     GroqDriver,
     OllamaDriver,
     GrokDriver,
+    NvidiaDriver,
 )
 
 # Carrega variáveis de ambiente automaticamente (.env)
@@ -32,6 +41,17 @@ __all__ = [
     "SynRuntime",
     "FALLBACK_CHAIN",
     "LLMProvider",
+    # Squads & Memory
+    "AgentIdentity",
+    "MemoryBuffer",
+    "SquadMember",
+    "SquadRegistry",
+    # Interop Bridges (Blood / OpenCode)
+    "export_agent_manifest",
+    "import_agent_manifest",
+    "generate_opencode_config",
+    "generate_agent_skill_md",
+    "run_blood_check",
     # Model Routing
     "MODEL_PROFILES",
     "MODEL_REGISTRY",
@@ -43,4 +63,5 @@ __all__ = [
     "GroqDriver",
     "OllamaDriver",
     "GrokDriver",
+    "NvidiaDriver",
 ]

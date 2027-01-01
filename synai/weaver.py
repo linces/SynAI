@@ -23,7 +23,7 @@ def weave_linker(ast: Dict[str, Any], source_path: str) -> str:
     if not runs:
         raise ValueError("Nenhum bloco 'Run' encontrado no AST.")
 
-    print("🧵 Iniciando linkagem do AST...")
+    print("Iniciando linkagem do AST...")
 
     G = nx.DiGraph()
     node_count = 0
@@ -32,7 +32,7 @@ def weave_linker(ast: Dict[str, Any], source_path: str) -> str:
     # Constrói nós (agentes) e conexões (edges)
     for orch in orchestrators:
         orch_name = orch.get('name', 'unnamed_orchestrator')
-        print(f"🔧 Orchestrator detectado: {orch_name}")
+        print(f"Orchestrator detectado: {orch_name}")
         agents_by_id = {}
 
         for block in orch.get('blocks', []):
@@ -42,13 +42,13 @@ def weave_linker(ast: Dict[str, Any], source_path: str) -> str:
                     G.add_node(agent_id, **agent['properties'], type=agent['agent_type'], orchestrator=orch_name)
                     agents_by_id[agent_id] = agent
                     node_count += 1
-                    print(f"🧠  Agente adicionado: {agent_id} ({agent['agent_type']})")
+                    print(f"Agente adicionado: {agent_id} ({agent['agent_type']})")
 
         # Fluxos de workflow
         for block in orch.get('blocks', []):
             if block['type'] == 'Workflow':
                 wf_name = block.get('name', 'unnamed_workflow')
-                print(f"🔄  Workflow: {wf_name}")
+                print(f"Workflow: {wf_name}")
                 for stmt in block.get('statements', []):
                     if stmt['type'] == 'Connect':
                         src = stmt['from']
@@ -57,9 +57,14 @@ def weave_linker(ast: Dict[str, Any], source_path: str) -> str:
                         if src in agents_by_id and dst in agents_by_id:
                             G.add_edge(src, dst, **options)
                             edge_count += 1
-                            print(f"🔗  Conexão: {src} → {dst} ({options})")
+                            print(f"Conexao: {src} -> {dst} ({options})")
                         else:
-                            print(f"⚠️  Conexão ignorada (agente não encontrado): {src} -> {dst}")
+                            print(f"Conexao ignorada (agente nao encontrado): {src} -> {dst}")
+
+    # Consolidado do SynAIPremium: deteccao de ciclos para evitar loops infinitos
+    cycles = list(nx.simple_cycles(G))
+    if cycles:
+        raise ValueError(f"Cycles detectados no grafo: {cycles[:3]} (evite loops infinitos)")
 
     # Metadados
     metadata = {
@@ -68,13 +73,13 @@ def weave_linker(ast: Dict[str, Any], source_path: str) -> str:
         "source": os.path.basename(source_path),
         "nodes": node_count,
         "edges": edge_count,
-        "version": "1.0.0"
+        "version": "1.7.0"
     }
 
-    # Estrutura final
+    # Estrutura final (NetworkX 3.x: edges="links" evita FutureWarning)
     linked_data = {
         "validated_ast": ast,
-        "graph": json_graph.node_link_data(G),
+        "graph": json_graph.node_link_data(G, edges="links"),
         "metadata": metadata
     }
 
@@ -92,8 +97,8 @@ def weave_linker(ast: Dict[str, Any], source_path: str) -> str:
     with open(output_path, 'w', encoding='utf-8') as f:
         json.dump(linked_data, f, indent=2, ensure_ascii=False)
 
-    print(f"✅ Linkagem concluída: {output_path}")
-    print(f"📊 Nós: {node_count} | Arestas: {edge_count}")
+    print(f"Linkagem concluida: {output_path}")
+    print(f"Nos: {node_count} | Arestas: {edge_count}")
     return f"Linked: {output_path} ({node_count} nós, {edge_count} conexões)"
 
 # ------------------------------------------------------------------------
