@@ -1,4 +1,4 @@
-# SynAI (`v1.8.0`)
+# SynAI (`v1.9.0`)
 
 [![CI](https://github.com/linces/SynAI/actions/workflows/ci.yml/badge.svg)](https://github.com/linces/SynAI/actions/workflows/ci.yml)
 
@@ -18,7 +18,7 @@ synai export-blood-stub examples/demo.synai --project demo
 synai-mcp
 ```
 
-## Principais Recursos (`v1.8.0`)
+## Principais Recursos (`v1.9.0`)
 
 - **9 drivers de provedores com fallback automático:** Anthropic, OpenAI, Google Gemini, xAI Grok, DeepSeek, OpenRouter, Groq, Ollama (local) e NVIDIA NIM (`NvidiaDriver` reexportado em `synai`).
 - **Perfis semânticos de modelo:** roteie por intenção (`best-coder`, `best-reasoner`, `best-fast`, `best-free`, `best-rag`, `best-writer`, `best-local`, `auto`) sem fixar IDs no código.
@@ -31,6 +31,7 @@ synai-mcp
   - `parse_blood_check_output` + `check_and_repair_loop` (diagnósticos estruturados + loop limitado de correção)
   - `export_opencode_skill_file` (grava `.opencode/skills/synai/SKILL.md` e `opencode.jsonc`)
   - `run_blood_check` (lista de argumentos, `shell=False`, fallback previsível `blood_not_installed`)
+- **Verificação real no CI com Blood `0.0.30`:** o GitHub Actions cria um pacote real via `blood new`, copia o stub `.blood` gerado e passa no `blood check` em todo push e tag (run `53194023447` verde).
 - **Servidor MCP stdio zero-dependência (`synai/mcp_server.py`):** servidor JSON-RPC 2.0 (`synai-mcp`) expondo 7 tools para agentes de terminal.
 
 ## Perfis de Modelo
@@ -58,5 +59,6 @@ synai-mcp
 ## Segurança
 
 - Copie `.env.example` para `.env`; nunca versione chaves de API ou bancos locais.
+- Licença **MIT padrão** (`2025-2027 Linces Marques`); veja [CONTRIBUTING.md](CONTRIBUTING.md).
 - A execução de subprocesso em `run_blood_check` usa sempre lista de argumentos com `shell=False`.
 - Especificações antigas (`docs/spec-v1.2.md`, `spec-v1.3.md`, `spec-v1.6.md`) são mantidas apenas como histórico.

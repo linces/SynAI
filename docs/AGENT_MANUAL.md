@@ -1,4 +1,4 @@
-# SynAI Agent Manual (`v1.8.0`)
+# SynAI Agent Manual (`v1.9.0`)
 
 **English** | [Português (BR)](AGENT_MANUAL.pt-BR.md)
 

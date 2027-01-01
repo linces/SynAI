@@ -7,13 +7,13 @@ Estudo baseado exclusivamente em fontes públicas oficiais. Zero código externo
 ## Fontes Públicas Oficiais
 
 - **Blood** (linguagem de sistemas da Anomaly, licença MIT, pre-alpha): https://github.com/anomalyco/blood
-- **Blood `SKILL.md`** (instruções para agentes): https://github.com/anomalyco/blood/blob/main/skills/blood/SKILL.md
+- **Blood `SKILL.md`** (instruções para agentes, branch padrão `dev`): https://github.com/anomalyco/blood/blob/dev/skills/blood/SKILL.md
 - **OpenCode** (agente de código no terminal, agnóstico de modelo): https://opencode.ai | https://github.com/opencode-ai/opencode
 - **SynAI** (DSL Python declarativa para orquestração multi-LLM): https://github.com/linces/SynAI
 
 ## Comparativo Direto
 
-| Dimensão | SynAI (`v1.8.0`) | Blood (`anomalyco/blood`) | OpenCode (`opencode.ai`) |
+| Dimensão | SynAI (`v1.9.0`) | Blood (`anomalyco/blood`) | OpenCode (`opencode.ai`) |
 | :--- | :--- | :--- | :--- |
 | **Papel** | DSL declarativa Python para pipelines multi-LLM com fallback. | Linguagem de sistemas compilada (LLVM/WASM) pensada para agentes. | Agente de código no terminal/desktop com MCP e 200+ modelos. |
 | **Licença / status** | OSS (`linces/SynAI`), Python `3.10+`. | MIT, pre-alpha (crypto/TLS não auditados segundo README oficial). | OSS, ativo. |
@@ -35,9 +35,10 @@ Como cada ferramenta cobre uma camada diferente, elas cooperam sem acoplamento r
    - `run_blood_check(path, mode="check"|"test")` chama `blood` via lista de argumentos (`shell=False`) e retorna `blood_not_installed` de forma previsível se ausente.
    - `parse_blood_check_output()` + `check_and_repair_loop()` alimentam um loop limitado de correção com erros estruturados.
 
-## Lacuna Real em Aberto
+## Status Verificado no Compilador (`blood 0.0.30`)
 
-- Os stubs `.blood` gerados ainda **não** são compilados contra o binário oficial do Blood no GitHub Actions porque o Blood segue em pre-alpha. Quando estabilizar, basta adicionar um job opcional rodando `blood check` real.
+- **Lacuna fechada:** o job `blood-check` no GitHub Actions agora instala a toolchain oficial **Blood `0.0.30`**, cria um pacote real via `blood new`, copia o stub `.blood` gerado de `examples/sovereign_pipeline.synai` e passa no **`blood check`** (confirmado verde em [run/53194023447](https://github.com/linces/SynAI/actions/runs/53194023447)).
+- **Ressalva honesta:** o Blood continua em pre-alpha (sem garantia de compatibilidade pré-1.0), então futuras versões podem exigir pequenos ajustes no gerador de stub.
 
 ## Garantias de Conformidade
 
