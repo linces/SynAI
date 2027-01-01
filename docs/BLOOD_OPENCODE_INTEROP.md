@@ -34,3 +34,10 @@ As tres ferramentas resolvem **camadas diferentes** — por isso combinam bem se
 ## Garantias de conformidade
 - Zero copia de codigo-fonte, gramatica ou compilador do Blood ou do OpenCode.
 - Apenas troca de dados abertos (`JSON`, `SKILL.md`) e invocacao segura de CLI publica via lista de argumentos (`shell=False`).
+
+## Evolucao `v1.8.0` — Contratos, Menor Privilegio & Loop Fechado
+- **`validate_manifest_effects(manifest, allowed_effects)`**: bloqueia agentes que declarem efeitos acima da whitelist (ex.: revisor `llm` tentando pedir `shell`).
+- **`export_blood_contract_stub(manifest)`**: gera esqueleto clean-room `.blood` (`namespace`, `AgentTask`, `AgentResult`, `needs { ... }`, `fails { BridgeError }`).
+- **`parse_blood_check_output()` + `check_and_repair_loop()`**: parseia diagnosticos do `blood check` em JSON estruturado e orquestra ciclo curto de correcao com teto de tentativas (`max_retries`).
+- **`export_opencode_skill_file(target_dir)`**: grava `.opencode/skills/synai/SKILL.md` e `opencode.jsonc` (`enabled: true`) prontos em qualquer projeto.
+- **Lacuna real em aberto (honestidade tecnica):** o stub `.blood` ainda nao e compilado contra o binario oficial do Blood no CI porque o Blood segue em pre-alpha; assim que estabilizar, adicionar etapa opcional com `blood check` real no Actions.

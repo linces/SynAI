@@ -1,6 +1,15 @@
-# SynAI (`v1.7.0`)
+# SynAI (`v1.8.0`)
+
+[![CI](https://github.com/linces/SynAI/actions/workflows/ci.yml/badge.svg)](https://github.com/linces/SynAI/actions/workflows/ci.yml)
 
 DSL declarativa em Python para orquestracao de agentes e pipelines multi-LLM com fallback automatico, deteccao de ciclos no DAG, roteamento por squads e ponte clean-room de interoperabilidade com **Blood** e **OpenCode**.
+
+## O que mudou na `v1.8.0`
+- **Contrato de efeitos em runtime (`validate_manifest_effects`):** valida e bloqueia agentes que pecam efeitos acima do permitido (`llm`, `fs`, `network`, `clock`, `mcp`, `shell`).
+- **Stub de contrato Blood (`export_blood_contract_stub`):** gera um esqueleto clean-room `.blood` (`namespace`, `pub struct`, `needs { ... }`, `fails { ... }`) para interoperar projetos Blood com manifestos SynAI.
+- **Loop deterministico `check_and_repair_loop` + `parse_blood_check_output`:** transforma saida do `blood check` em diagnostico estruturado JSON para ciclos curtos de correcao com teto de tentativas.
+- **Exportador OpenCode (`export_opencode_skill_file`):** grava `.opencode/skills/synai/SKILL.md` e `opencode.jsonc` prontos no projeto.
+- **Badge oficial de CI** verde em Python `3.10`–`3.13`.
 
 ## O que mudou na `v1.7.0`
 - **Consolidacao `SynAIPremium` (triado e limpo):** `synai/weaver.py` agora detecta ciclos (`nx.simple_cycles`) e usa `node_link_data(G, edges="links")` (sem warning no NetworkX 3.x).
@@ -15,8 +24,10 @@ pip install -e .
 python examples/blood_opencode_interop.py
 synai check examples/demo.synai
 synai export-manifest examples/demo.synai --project demo
+synai validate-effects examples/demo.synai --allow llm
+synai export-blood-stub examples/demo.synai --project demo
 synai-mcp   # servidor MCP stdio local (zero dependencias extras)
-pytest -q tests/test_gateway_v4_drivers.py tests/test_v17_consolidation_and_bridge.py tests/test_mcp_and_cli.py
+pytest -q tests/test_blood_contracts_v18.py
 ```
 
 ## Provedores suportados (`9`)

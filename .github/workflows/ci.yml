@@ -25,7 +25,7 @@ jobs:
           pip install -e . pytest
       - name: Run offline unit tests
         run: |
-          pytest -q tests/test_gateway_v4_drivers.py tests/test_v17_consolidation_and_bridge.py tests/test_mcp_and_cli.py
+          pytest -q tests/test_gateway_v4_drivers.py tests/test_v17_consolidation_and_bridge.py tests/test_mcp_and_cli.py tests/test_blood_contracts_v18.py
       - name: Run zero-key interop example
         run: |
           python examples/blood_opencode_interop.py

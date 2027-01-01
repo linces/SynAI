@@ -21,15 +21,17 @@ from typing import Any, Dict, List, Optional
 
 from .bridges import (
     export_agent_manifest,
+    export_blood_contract_stub,
     generate_opencode_config,
     run_blood_check,
+    validate_manifest_effects,
 )
 from .parse import parse_synai
 from .profiles import MODEL_PROFILES, resolve_model
 from .weave import build_synai
 from .weaver import weave_linker
 
-SERVER_INFO = {"name": "synai-mcp", "version": "1.7.0"}
+SERVER_INFO = {"name": "synai-mcp", "version": "1.8.0"}
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS: List[Dict[str, Any]] = [
@@ -83,6 +85,30 @@ TOOLS: List[Dict[str, Any]] = [
         "description": "Return an opencode.jsonc snippet enabling the local SynAI MCP stdio server.",
         "inputSchema": {"type": "object", "properties": {}},
     },
+    {
+        "name": "synai_validate_effects",
+        "description": "Validate least-privilege declared effects (`needs`) across all agents in a SynAI manifest.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "source": {"type": "string"},
+                "allowed_effects": {"type": "array", "items": {"type": "string"}, "default": ["llm"]},
+            },
+            "required": ["source"],
+        },
+    },
+    {
+        "name": "synai_export_blood_stub",
+        "description": "Generate a clean-room .blood contract stub from a SynAI pipeline manifest.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "source": {"type": "string"},
+                "project_name": {"type": "string", "default": "synai_bridge"},
+            },
+            "required": ["source"],
+        },
+    },
 ]
 
 
@@ -131,6 +157,17 @@ def _call_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
 
     if name == "synai_generate_opencode_config":
         return {"opencode_jsonc": generate_opencode_config(enabled=True)}
+
+    if name == "synai_validate_effects":
+        ast = _load_ast_from_source(str(args.get("source") or ""))
+        man = export_agent_manifest(ast)
+        allowed = tuple(args.get("allowed_effects") or ["llm"])
+        return validate_manifest_effects(man, allowed_effects=allowed)
+
+    if name == "synai_export_blood_stub":
+        ast = _load_ast_from_source(str(args.get("source") or ""))
+        man = export_agent_manifest(ast, project_name=str(args.get("project_name") or "synai_bridge"))
+        return {"blood_stub": export_blood_contract_stub(man)}
 
     raise ValueError(f"Unknown tool: {name}")
 

@@ -7,7 +7,7 @@ from .parse import parse_synai
 from .weave import build_synai
 from .weaver import weave_linker
 from .runtime import SynRuntime
-from .bridges import export_agent_manifest
+from .bridges import export_agent_manifest, export_blood_contract_stub, validate_manifest_effects
 
 @click.group()
 def cli():
@@ -195,6 +195,38 @@ def export_manifest_cmd(file_path, output, project):
         click.echo(f"Manifesto salvo em {output}")
     else:
         click.echo(rendered)
+
+
+@cli.command(name='validate-effects')
+@click.argument('file_path')
+@click.option('--allow', default='llm', help='Lista separada por virgula (ex: llm,fs,network).')
+def validate_effects_cmd(file_path, allow):
+    """Bloqueia agentes que declarem efeitos fora da whitelist (menor privilegio)."""
+    ast = _load_ast_file(file_path)
+    man = export_agent_manifest(ast)
+    allowed = tuple(x.strip() for x in str(allow or '').split(',') if x.strip())
+    res = validate_manifest_effects(man, allowed_effects=allowed)
+    click.echo(json.dumps(res, indent=2, ensure_ascii=False))
+    if not res['ok']:
+        raise SystemExit(1)
+
+
+@cli.command(name='export-blood-stub')
+@click.argument('file_path')
+@click.option('--project', default='synai_bridge', help='Namespace Blood.')
+@click.option('-o', '--output', default=None, help='Arquivo .blood de destino.')
+def export_blood_stub_cmd(file_path, project, output):
+    """Gera esqueleto clean-room .blood (namespace, structs, needs, fails) a partir de um fluxo SynAI."""
+    ast = _load_ast_file(file_path)
+    man = export_agent_manifest(ast, project_name=project)
+    stub = export_blood_contract_stub(man)
+    if output:
+        os.makedirs(os.path.dirname(output) or '.', exist_ok=True)
+        with open(output, 'w', encoding='utf-8') as of:
+            of.write(stub)
+        click.echo(f"Stub Blood salvo em {output}")
+    else:
+        click.echo(stub)
 
 
 if __name__ == '__main__':
