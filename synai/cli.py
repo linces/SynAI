@@ -11,7 +11,7 @@ from .bridges import export_agent_manifest, export_blood_contract_stub, validate
 
 @click.group()
 def cli():
-    """SynAI CLI - Orquestre IAs com DSL declarativa."""
+    """SynAI CLI - Declarative multi-LLM orchestration with effect contracts."""
 
 @cli.command()
 @click.argument('file_path')
@@ -27,9 +27,9 @@ def parse(file_path, output, verbose):
         os.makedirs(os.path.dirname(output) or '.', exist_ok=True)
         with open(output, 'w', encoding='utf-8') as of:
             json.dump(ast, of, indent=2)
-        click.echo(f"AST salva em {output}")
+        click.echo(f"AST saved to {output}")
     else:
-        click.echo("AST gerada com sucesso.")
+        click.echo("AST parsed successfully.")
 
 @cli.command()
 @click.argument('file_path')
@@ -43,14 +43,14 @@ def build(file_path, output, verbose):
     if verbose:
         click.echo(json.dumps(validated, indent=2))
     if validated.get('warnings'):
-        click.echo("Avisos:")
+        click.echo("Warnings:")
         for w in validated['warnings']:
-            click.echo(f" ⚠️  {w}")
+            click.echo(f" - {w}")
     if output:
         os.makedirs(os.path.dirname(output) or '.', exist_ok=True)
         with open(output, 'w', encoding='utf-8') as of:
             json.dump(validated, of, indent=2)
-        click.echo(f"AST validada salva em {output}")
+        click.echo(f"Validated AST saved to {output}")
 
 @cli.command()
 @click.argument('synx_path')
@@ -94,14 +94,14 @@ def run(synx_path, real, policy, api_key, xai_key, google_key):
         linked_path = os.path.join(dir_name, linked_base)
         if os.path.exists(linked_path):
             synx_path = linked_path
-            click.echo(f"Usando arquivo linked: {synx_path}")
+            click.echo(f"Using linked file: {synx_path}")
         else:
-            click.echo(f"Erro: {synx_path} não encontrado. Rode 'synai link' antes.")
+            click.echo(f"Error: {synx_path} not found. Run 'synai link' first.")
             return
     # If already _linked, use as is
 
     if not os.path.exists(synx_path):
-        click.echo(f"Erro: {synx_path} não encontrado.")
+        click.echo(f"Error: {synx_path} not found.")
         return
 
     data = json.load(open(synx_path, 'r', encoding='utf-8'))
@@ -126,10 +126,10 @@ def run(synx_path, real, policy, api_key, xai_key, google_key):
         click.echo(f"Erro: Workflow '{wf_name}' not found.")
         return
 
-    click.echo(f"Executando workflow '{wf_name}' de '{orch_name}' (real: {real})...")
+    click.echo(f"Running workflow '{wf_name}' in '{orch_name}' (real: {real})...")
     data_flow = {}
 
-    # Determinar policy: CLI flag > runtime_config no AST > default 'balanced'
+    # Policy precedence: CLI flag > runtime_config in AST > default 'balanced'
     resolved_policy = policy
     if not resolved_policy:
         resolved_policy = ast.get('runtime_config', {}).get('policy', 'balanced')
@@ -148,13 +148,13 @@ def run(synx_path, real, policy, api_key, xai_key, google_key):
                 # Mock
                 output = f"mock_result_{stmt['name']}({input_data})"
             data_flow[f"{stmt['agent']}_output"] = output
-            click.echo(f"🎯 Executando intent {stmt['agent']}.{stmt['name']} (input: {input_data}) → Output: {output}")
+            click.echo(f"Executing intent {stmt['agent']}.{stmt['name']} (input: {input_data}) -> Output: {output}")
         elif stmt['type'] == 'Connect':
             from_data = data_flow.get(f"{stmt['from']}_output", 'N/A')
             data_flow[f"{stmt['to']}_input"] = from_data
-            click.echo(f"🔗 Conectando {stmt['from']}.output → {stmt['to']}.input (data: {from_data}, options: {stmt['options']})")
+            click.echo(f"Connecting {stmt['from']}.output -> {stmt['to']}.input (data: {from_data}, options: {stmt['options']})")
 
-    click.echo("Execução concluída.")
+    click.echo("Execution complete.")
 
 
 def _load_ast_file(file_path: str):
@@ -170,7 +170,7 @@ def _load_ast_file(file_path: str):
 @cli.command(name='check')
 @click.argument('file_path')
 def check_cmd(file_path):
-    """Valida um arquivo .synai ou AST .synx/.json e detecta ciclos sem chamar LLM."""
+    """Validate a .synai or .synx/.json AST file and detect DAG cycles without calling an LLM."""
     import tempfile
     ast = _load_ast_file(file_path)
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -181,10 +181,10 @@ def check_cmd(file_path):
 
 @cli.command(name='export-manifest')
 @click.argument('file_path')
-@click.option('-o', '--output', default=None, help='Arquivo JSON de destino.')
-@click.option('--project', default='synai-pipeline', help='Nome do projeto no manifesto.')
+@click.option('-o', '--output', default=None, help='Output JSON file path.')
+@click.option('--project', default='synai-pipeline', help='Project name inside the manifest.')
 def export_manifest_cmd(file_path, output, project):
-    """Exporta um fluxo .synai ou .synx para synai-agent-manifest/v1 (JSON portavel)."""
+    """Export a .synai or .synx pipeline to portable synai-agent-manifest/v1 JSON."""
     ast = _load_ast_file(file_path)
     manifest = export_agent_manifest(ast, project_name=project)
     rendered = json.dumps(manifest, indent=2, ensure_ascii=False)
@@ -192,16 +192,16 @@ def export_manifest_cmd(file_path, output, project):
         os.makedirs(os.path.dirname(output) or '.', exist_ok=True)
         with open(output, 'w', encoding='utf-8') as of:
             of.write(rendered)
-        click.echo(f"Manifesto salvo em {output}")
+        click.echo(f"Manifest saved to {output}")
     else:
         click.echo(rendered)
 
 
 @cli.command(name='validate-effects')
 @click.argument('file_path')
-@click.option('--allow', default='llm', help='Lista separada por virgula (ex: llm,fs,network).')
+@click.option('--allow', default='llm', help='Comma-separated allowlist (e.g. llm,fs,network).')
 def validate_effects_cmd(file_path, allow):
-    """Bloqueia agentes que declarem efeitos fora da whitelist (menor privilegio)."""
+    """Fail if any agent declares effects outside the allowlist (least privilege)."""
     ast = _load_ast_file(file_path)
     man = export_agent_manifest(ast)
     allowed = tuple(x.strip() for x in str(allow or '').split(',') if x.strip())
@@ -213,10 +213,10 @@ def validate_effects_cmd(file_path, allow):
 
 @cli.command(name='export-blood-stub')
 @click.argument('file_path')
-@click.option('--project', default='synai_bridge', help='Namespace Blood.')
-@click.option('-o', '--output', default=None, help='Arquivo .blood de destino.')
+@click.option('--project', default='synai_bridge', help='Blood namespace.')
+@click.option('-o', '--output', default=None, help='Output .blood file path.')
 def export_blood_stub_cmd(file_path, project, output):
-    """Gera esqueleto clean-room .blood (namespace, structs, needs, fails) a partir de um fluxo SynAI."""
+    """Emit a clean-room .blood contract stub from a SynAI workflow."""
     ast = _load_ast_file(file_path)
     man = export_agent_manifest(ast, project_name=project)
     stub = export_blood_contract_stub(man)
@@ -224,7 +224,7 @@ def export_blood_stub_cmd(file_path, project, output):
         os.makedirs(os.path.dirname(output) or '.', exist_ok=True)
         with open(output, 'w', encoding='utf-8') as of:
             of.write(stub)
-        click.echo(f"Stub Blood salvo em {output}")
+        click.echo(f"Blood stub saved to {output}")
     else:
         click.echo(stub)
 

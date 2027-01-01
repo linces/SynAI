@@ -16,7 +16,7 @@ setup(
         "httpx"
     ],
     entry_points={"console_scripts": ["synai=synai.cli:cli", "synai-mcp=synai.mcp_server:main"]},
-    description="SynAI: Cognitive Mesh Language for AI Orchestration",
+    description="Declarative Python DSL for multi-LLM orchestration, effect contracts, stdio MCP, and Blood/OpenCode interop",
     author="Linces Marques",
     author_email="linces@gmail.com",
 )

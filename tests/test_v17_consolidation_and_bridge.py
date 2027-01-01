@@ -53,14 +53,14 @@ def _sample_ast(*, cyclic: bool = False):
 
 
 def test_weaver_detects_cycles_and_exports_links(tmp_path):
-    with pytest.raises(ValueError, match="Cycles detectados"):
+    with pytest.raises(ValueError, match="Cycles detected"):
         weave_linker(_sample_ast(cyclic=True), str(tmp_path / "cyclic.synx"))
 
     src = tmp_path / "ok.synx"
     res = weave_linker(_sample_ast(cyclic=False), str(src))
-    assert "2 n" in res
+    assert "2 nodes" in res
     linked = json.loads((tmp_path / "ok_linked.synx").read_text(encoding="utf-8"))
-    assert linked["metadata"]["version"] == "1.7.0"
+    assert linked["metadata"]["version"] == "1.9.0"
     assert "links" in linked["graph"]
     assert len(linked["graph"]["links"]) == 1
 
