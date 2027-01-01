@@ -70,7 +70,8 @@ def link(synx_path, diagram):
             output = result.split('Linked: ')[1].split(' (')[0]
         else:
             output = synx_path.replace('.synx', '_linked.synx')
-        G = nx.node_link_graph(json.load(open(output))['graph'])
+        with open(output, 'r', encoding='utf-8') as gf:
+            G = nx.node_link_graph(json.load(gf)['graph'], edges="links")
         nx.draw(G, with_labels=True, node_color='lightblue', node_size=1800, font_size=8)
         plt.show()
 
@@ -104,26 +105,34 @@ def run(synx_path, real, policy, api_key, xai_key, google_key):
         click.echo(f"Error: {synx_path} not found.")
         return
 
-    data = json.load(open(synx_path, 'r', encoding='utf-8'))
+    if api_key:
+        os.environ['ANTHROPIC_API_KEY'] = api_key
+    if xai_key:
+        os.environ['XAI_API_KEY'] = xai_key
+    if google_key:
+        os.environ['GOOGLE_API_KEY'] = google_key
+
+    with open(synx_path, 'r', encoding='utf-8') as sf:
+        data = json.load(sf)
     ast = data['validated_ast']
-    G = nx.node_link_graph(data['graph'])
+    G = nx.node_link_graph(data['graph'], edges="links")
 
     # Find run and workflow
     run_decl = next((d for d in ast['declarations'] if d['type'] == 'Run'), None)
     if not run_decl:
-        click.echo("Erro: No 'run' declaration in AST.")
+        click.echo("Error: No 'run' declaration in AST.")
         return
     orch_name = run_decl['orchestrator']
     wf_name = run_decl['workflow']
 
     orch = next((d for d in ast['declarations'] if d['type'] == 'Orchestrator' and d['name'] == orch_name), None)
     if not orch:
-        click.echo(f"Erro: Orchestrator '{orch_name}' not found.")
+        click.echo(f"Error: Orchestrator '{orch_name}' not found.")
         return
 
     wf = next((b for b in orch['blocks'] if b['type'] == 'Workflow' and b['name'] == wf_name), None)
     if not wf:
-        click.echo(f"Erro: Workflow '{wf_name}' not found.")
+        click.echo(f"Error: Workflow '{wf_name}' not found.")
         return
 
     click.echo(f"Running workflow '{wf_name}' in '{orch_name}' (real: {real})...")
@@ -134,26 +143,33 @@ def run(synx_path, real, policy, api_key, xai_key, google_key):
     if not resolved_policy:
         resolved_policy = ast.get('runtime_config', {}).get('policy', 'balanced')
     click.echo(f"[SynAI] Policy: {resolved_policy}")
+    if len(G.nodes) > 0:
+        try:
+            order = list(nx.topological_sort(G))
+            click.echo(f"[SynAI] Topological order: {' -> '.join(order)}")
+        except nx.NetworkXUnfeasible:
+            click.echo("Error: Graph contains a cycle; aborting execution.")
+            return
 
     runtime = SynRuntime(real=real, policy=resolved_policy)
 
-    for stmt in wf['statements']:
-        if stmt['type'] == 'Intent':
-            input_data = data_flow.get(f"{stmt['agent']}_input", stmt.get('input', 'N/A'))
-            agent_config = next((a for block in orch['blocks'] if block['type'] == 'AgentsBlock' for a in block['agents'] if a['id'] == stmt['agent']), None)
-            if real and runtime:
-                # Real execution
-                output = asyncio.run(runtime._llm_adapter(agent_config, stmt, input_data))
-            else:
-                # Mock
-                output = f"mock_result_{stmt['name']}({input_data})"
-            data_flow[f"{stmt['agent']}_output"] = output
-            click.echo(f"Executing intent {stmt['agent']}.{stmt['name']} (input: {input_data}) -> Output: {output}")
-        elif stmt['type'] == 'Connect':
-            from_data = data_flow.get(f"{stmt['from']}_output", 'N/A')
-            data_flow[f"{stmt['to']}_input"] = from_data
-            click.echo(f"Connecting {stmt['from']}.output -> {stmt['to']}.input (data: {from_data}, options: {stmt['options']})")
+    async def _run_statements():
+        for stmt in wf['statements']:
+            if stmt['type'] == 'Intent':
+                input_data = data_flow.get(f"{stmt['agent']}_input", stmt.get('input', 'N/A'))
+                agent_config = next((a for block in orch['blocks'] if block['type'] == 'AgentsBlock' for a in block['agents'] if a['id'] == stmt['agent']), None)
+                if real and runtime:
+                    output = await runtime._llm_adapter(agent_config, stmt, input_data)
+                else:
+                    output = f"mock_result_{stmt['name']}({input_data})"
+                data_flow[f"{stmt['agent']}_output"] = output
+                click.echo(f"Executing intent {stmt['agent']}.{stmt['name']} (input: {input_data}) -> Output: {output}")
+            elif stmt['type'] == 'Connect':
+                from_data = data_flow.get(f"{stmt['from']}_output", 'N/A')
+                data_flow[f"{stmt['to']}_input"] = from_data
+                click.echo(f"Connecting {stmt['from']}.output -> {stmt['to']}.input (data: {from_data}, options: {stmt['options']})")
 
+    asyncio.run(_run_statements())
     click.echo("Execution complete.")
 
 

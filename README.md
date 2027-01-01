@@ -96,4 +96,4 @@ pytest -q tests/test_synai_pipeline_cli.py
 - Copy `.env.example` to `.env`; never commit API keys or local databases.
 - Licensed under standard **MIT** (`2025-2027 Linces Marques`); see [CONTRIBUTING.md](CONTRIBUTING.md).
 - Subprocess execution in `run_blood_check` always uses an argument list with `shell=False`.
-- Historical specs (`docs/spec-v1.2.md`, `spec-v1.3.md`, `spec-v1.6.md`) are preserved for reference only.
+- Historical specs are archived in [docs/archive/](docs/archive/README.md).

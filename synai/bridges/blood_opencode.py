@@ -20,21 +20,23 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 MANIFEST_SCHEMA = "synai-agent-manifest/v1"
 
 
-def _infer_effects(agent_props: Dict[str, Any]) -> List[str]:
+def _infer_effects(agent_props: Dict[str, Any], *, agent_type: str = "LLM") -> List[str]:
     explicit = agent_props.get("needs")
     if isinstance(explicit, list) and explicit:
         return [str(x).strip().lower() for x in explicit if str(x).strip()]
-    effects = ["llm"]
+    effects: List[str] = ["llm"] if str(agent_type or "LLM").strip().upper() == "LLM" else []
     caps = " ".join(str(c).lower() for c in (agent_props.get("capabilities") or []))
-    if any(k in caps for k in ("file", "fs", "read", "write", "repo")):
+    fn_name = str(agent_props.get("function") or "").lower()
+    hint = f"{caps} {fn_name}"
+    if any(k in hint for k in ("file", "fs", "read", "write", "repo")):
         effects.append("fs")
-    if any(k in caps for k in ("http", "web", "api", "fetch", "search")):
+    if any(k in hint for k in ("http", "web", "api", "fetch", "search", "research")):
         effects.append("network")
-    if any(k in caps for k in ("mcp", "tool")):
+    if any(k in hint for k in ("mcp", "tool")):
         effects.append("mcp")
-    if any(k in caps for k in ("check", "test", "build", "shell", "blood")):
+    if any(k in hint for k in ("check", "test", "build", "shell", "blood")):
         effects.append("shell")
-    return effects
+    return sorted(set(effects)) or ["llm"]
 
 
 def export_agent_manifest(ast: Dict[str, Any], *, project_name: str = "synai-pipeline") -> Dict[str, Any]:
@@ -55,14 +57,15 @@ def export_agent_manifest(ast: Dict[str, Any], *, project_name: str = "synai-pip
             if btype == "AgentsBlock":
                 for ag in block.get("agents") or []:
                     props = ag.get("properties") or {}
+                    ag_type = str(ag.get("agent_type") or "LLM")
                     agents.append(
                         {
                             "id": str(ag.get("id") or ""),
                             "orchestrator": orch_name,
-                            "agent_type": str(ag.get("agent_type") or "LLM"),
+                            "agent_type": ag_type,
                             "model": str(props.get("model") or "auto"),
                             "capabilities": list(props.get("capabilities") or []),
-                            "needs": _infer_effects(props),
+                            "needs": _infer_effects(props, agent_type=ag_type),
                         }
                     )
             elif btype == "Workflow":

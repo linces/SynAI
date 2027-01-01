@@ -63,7 +63,7 @@ class OllamaDriver:
                 resp.raise_for_status()
                 return resp.json().get("embedding")
             except Exception as e:
-                print(f"⚠️ [Ollama] Falha ao gerar embedding: {e}")
+                print(f"️ [Ollama] Falha ao gerar embedding: {e}")
                 return None
 
     async def list_models(self) -> list[str]:

@@ -2,14 +2,14 @@
 
 O **SynAI** (e o projeto SuperAgente) é uma iniciativa de soberania digital projetada e desenvolvida por:
 
-## 👨‍💻 Criador & Arquiteto Principal
+## ‍ Criador & Arquiteto Principal
 
 **Linces Marques**
 
 - **Empresa**: [ZaptVupt Tecnologia](https://zaptvupt.com.br)
 - **GitHub**: [@linces](https://github.com/linces)
 
-## 🏢 ZaptVupt Tech
+##  ZaptVupt Tech
 
 A casa da inteligência tática. Desenvolvemos soluções que colocam o controle de volta nas mãos dos criadores.
 

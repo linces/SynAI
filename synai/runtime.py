@@ -191,16 +191,16 @@ class SynRuntime:
         orch = next((d for d in ast['declarations']
                      if d['type'] == 'Orchestrator' and d['name'] == orch_name), None)
         if not orch:
-            raise ValueError(f"❌ Orchestrator '{orch_name}' não encontrado no AST.")
+            raise ValueError(f" Orchestrator '{orch_name}' não encontrado no AST.")
 
         wf = next((b for b in orch['blocks']
                    if b['type'] == 'Workflow' and b['name'] == wf_name), None)
         if not wf:
-            raise ValueError(f"❌ Workflow '{wf_name}' não encontrado no Orchestrator '{orch_name}'.")
+            raise ValueError(f" Workflow '{wf_name}' não encontrado no Orchestrator '{orch_name}'.")
 
         data_flow: Dict[str, Any] = {}
         results = []
-        print(f"🚀 Iniciando workflow '{wf_name}' [{orch_name}] (real={self.real})")
+        print(f" Iniciando workflow '{wf_name}' [{orch_name}] (real={self.real})")
 
         for stmt in wf['statements']:
             stmt_type = stmt['type']
@@ -210,7 +210,7 @@ class SynRuntime:
                 agent_id = stmt['agent']
                 agent_cfg = self._get_agent_config(orch, agent_id)
                 if not agent_cfg:
-                    print(f"⚠️  Agente '{agent_id}' não encontrado — pulando intent '{stmt['name']}'")
+                    print(f"️  Agente '{agent_id}' não encontrado — pulando intent '{stmt['name']}'")
                     continue
 
                 # Resolver input: prioridade fluxo > literal DSL > conexão prévia
@@ -226,7 +226,7 @@ class SynRuntime:
                 else:
                     input_data = dsl_input
 
-                print(f"⚡ Intent: {stmt['name']} → agente '{agent_id}'")
+                print(f" Intent: {stmt['name']} → agente '{agent_id}'")
                 result = await self._dispatch_to_adapter(agent_cfg, stmt, input_data)
 
                 data_flow[f"{agent_id}_output"] = result
@@ -242,7 +242,7 @@ class SynRuntime:
                 opts = stmt.get('options', {})
                 from_data = data_flow.get(f"{from_agent}_output", 'N/A')
                 data_flow[f"{to_agent}_input"] = from_data
-                print(f"🔗 {from_agent}.output → {to_agent}.input  opts={opts}")
+                print(f" {from_agent}.output → {to_agent}.input  opts={opts}")
 
                 if opts.get('async'):
                     await asyncio.sleep(0.05)
@@ -250,9 +250,9 @@ class SynRuntime:
                     await asyncio.sleep(min(0.1, opts['timeout'] / 100))
 
             else:
-                print(f"⚠️ Instrução '{stmt_type}' desconhecida — ignorada.")
+                print(f"️ Instrução '{stmt_type}' desconhecida — ignorada.")
 
-        print("✅ Workflow concluído.")
+        print(" Workflow concluído.")
         return {'status': 'completed', 'results': results, 'flow': data_flow}
 
     # ─────────────────────────────────────────────────────────────────────────
@@ -280,7 +280,7 @@ class SynRuntime:
         agent_type = str(res_type).replace('"', '').upper()
         adapter = self.adapters.get(agent_type)
         if not adapter:
-            print(f"⚠️  Adapter '{agent_type}' não implementado — mock.")
+            print(f"️  Adapter '{agent_type}' não implementado — mock.")
             return f"mock_result_{intent['name']}({input_data})"
         return await adapter(agent_cfg, intent, input_data)
 
@@ -292,11 +292,11 @@ class SynRuntime:
         res_func = config.get('properties', {}).get('function', intent['name'])
         tool_name = str(res_func).replace('"', '')
 
-        print(f"🛠️  Tool: {tool_name}({input_data[:60]}...)")
+        print(f"️  Tool: {tool_name}({input_data[:60]}...)")
 
         if tool_name not in self.tools:
             msg = f"Aviso: Ferramenta '{tool_name}' não registrada no runtime."
-            print(f"⚠️  [SynAI] {msg}")
+            print(f"️  [SynAI] {msg}")
             return msg
 
         try:
@@ -308,7 +308,7 @@ class SynRuntime:
             return str(result)
         except Exception as e:
             msg = f"Erro na ferramenta '{tool_name}': {e}"
-            print(f"❌ [SynAI] {msg}")
+            print(f" [SynAI] {msg}")
             return msg
 
     # ─────────────────────────────────────────────────────────────────────────
@@ -438,7 +438,7 @@ class SynRuntime:
         self._dispatch_event("routing_failed_all", {"model": model})
         if not self.real:
             return f"MOCK_RESPONSE({model}): {prompt[:40]}..."
-        return f"Todos os providers falharam para o modelo '{model}'."
+        return f"All providers failed for model '{model}'."
 
     # ─────────────────────────────────────────────────────────────────────────
     # CALL PROFILE — Roteamento por Perfil Semântico
@@ -550,7 +550,7 @@ class SynRuntime:
         self._dispatch_event("routing_failed_all", {"model": profile})
         if not self.real:
             return f"MOCK_PROFILE({profile}): {prompt[:40]}..."
-        return f"Todos os modelos do perfil '{profile}' falharam."
+        return f"All models in profile '{profile}' failed."
 
     # ─────────────────────────────────────────────────────────────────────────
     # EMBEDDINGS — RAG Support
@@ -570,7 +570,7 @@ class SynRuntime:
                     if emb:
                         return emb
                 except Exception as e:
-                    print(f"⚠️ Embedding via '{alias}' falhou: {e}")
+                    print(f"️ Embedding via '{alias}' falhou: {e}")
 
         # Fallback: qualquer outro driver que suporte embeddings
         for alias, driver in self.llm_providers.items():
@@ -584,7 +584,7 @@ class SynRuntime:
                 except Exception:
                     continue
 
-        print("❌ Nenhum driver de embedding encontrado.")
+        print(" Nenhum driver de embedding encontrado.")
         return None
 
 
@@ -596,7 +596,7 @@ if __name__ == '__main__':
     if len(sys.argv) > 1:
         path = sys.argv[1]
         if not os.path.exists(path):
-            print(f"❌ Arquivo {path} não encontrado.")
+            print(f" Arquivo {path} não encontrado.")
             exit(1)
         with open(path, 'r', encoding='utf-8') as f:
             data = json.load(f)

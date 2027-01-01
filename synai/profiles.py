@@ -39,19 +39,32 @@ MODEL_REGISTRY: dict[str, Tuple[str, str]] = {
     "deepseek-chat":       ("deepseek",   "deepseek-chat"),
     "deepseek-coder":      ("deepseek",   "deepseek-coder"),
     "deepseek-reasoner":   ("deepseek",   "deepseek-reasoner"),   # R1
+    "deepseek-v4":         ("openrouter", "deepseek/deepseek-v4"),
+    "deepseek-v4-pro":     ("openrouter", "deepseek/deepseek-v4-pro"),
 
     # ── OpenRouter: Qwen ─────────────────────────────────────────────────────
     "qwen-72b":            ("openrouter", "qwen/qwen-2.5-72b-instruct"),
     "qwen-coder":          ("openrouter", "qwen/qwen-2.5-coder-32b-instruct"),
     "qwen-reasoner":       ("openrouter", "qwen/qwq-32b"),         # QwQ
+    "qwen3-coder":         ("openrouter", "qwen/qwen3-coder"),
+    "qwen-3.8":            ("openrouter", "qwen/qwen3.8-max"),
+    "qwen4-max":           ("openrouter", "qwen/qwen4-max"),
+
+    # ── OpenRouter: Z.ai GLM & Moonshot Kimi ─────────────────────────────────
+    "glm-5.3":             ("openrouter", "z-ai/glm-5.3"),
+    "glm-5.4":             ("openrouter", "z-ai/glm-5.4"),
+    "kimi-k2":             ("openrouter", "moonshotai/kimi-k2"),
 
     # ── OpenRouter: Mistral ──────────────────────────────────────────────────
     "codestral":           ("openrouter", "mistralai/codestral-latest"),
     "mistral-7b":          ("openrouter", "mistralai/mistral-7b-instruct"),
     "mistral-nemo":        ("openrouter", "mistralai/mistral-nemo"),
+    "mistral-medium-3":    ("openrouter", "mistralai/mistral-medium-3"),
 
-    # ── OpenRouter: Llama via OpenRouter (contexto longo) ────────────────────
+    # ── OpenRouter: Llama 3.3 / 4 ────────────────────────────────────────────
     "llama-70b-or":        ("openrouter", "meta-llama/llama-3.3-70b-instruct"),
+    "llama-4-scout":       ("openrouter", "meta-llama/llama-4-scout"),
+    "llama-4-maverick":    ("openrouter", "meta-llama/llama-4-maverick"),
 
     # ── Groq: Qwen / GPT-OSS / Llama (ultra-rápido) ──────────────────────────
     "qwen-groq":           ("groq",       "qwen/qwen3.8-27b"),
@@ -73,7 +86,11 @@ MODEL_REGISTRY: dict[str, Tuple[str, str]] = {
     # ── OpenAI ───────────────────────────────────────────────────────────────
     "gpt-4o":              ("openai",     "gpt-4o"),
     "gpt-4o-mini":         ("openai",     "gpt-4o-mini"),
-    "gpt-5":               ("openai",     "gpt-5"),                # quando disponível
+    "gpt-4.1":             ("openai",     "gpt-4.1"),
+    "gpt-4.1-mini":        ("openai",     "gpt-4.1-mini"),
+    "o3-mini":             ("openai",     "o3-mini"),
+    "o4-mini":             ("openai",     "o4-mini"),
+    "gpt-5":               ("openai",     "gpt-5"),
     "gpt-5-mini":          ("openai",     "gpt-5-mini"),
 
     # ── Google ───────────────────────────────────────────────────────────────
@@ -82,6 +99,7 @@ MODEL_REGISTRY: dict[str, Tuple[str, str]] = {
     "gemini-flash-2.5":    ("google",     "gemini-2.5-flash"),
 
     # ── xAI Grok ─────────────────────────────────────────────────────────────
+    "grok-4":              ("grok",       "grok-4"),
     "grok-3":              ("grok",       "grok-3"),
     "grok-mini":           ("grok",       "grok-3-mini"),
     "grok-2":              ("grok",       "grok-2"),
@@ -115,28 +133,32 @@ MODEL_REGISTRY: dict[str, Tuple[str, str]] = {
 # ─────────────────────────────────────────────────────────────────────────────
 MODEL_PROFILES: dict[str, list[str]] = {
 
-    # Melhor para código: compilação, debug, geração de funções, refactoring
     "best-coder": [
-        "deepseek-coder",       # DeepSeek Coder V2 — SOTA em code benchmarks
-        "qwen-coder",           # Qwen2.5 Coder 32B — open-source excelente
-        "codestral",            # Mistral especializado em código
-        "gpt-4o",               # Forte, mas mais caro
-        "claude-sonnet",        # Bom em código, ótimo em explicações
-        "gemini-pro",           # Gemini 2.5 Pro — excelente raciocínio e código
-        "gemini-flash",         # Gemini 2.0 Flash — fallback rápido
-        "grok-3",               # Grok 3 — ótimo codificador
-        "llama-70b",            # Rápido, bom em tarefas simples de código
+        "deepseek-v4-pro",      # DeepSeek V4 Pro — cost-efficient coding flagship
+        "glm-5.4",              # Z.ai GLM 5.4 — strong engineering fallback
+        "qwen4-max",            # Qwen 4 Max — strong code & multilingual
+        "deepseek-coder",       # DeepSeek Coder direct API
+        "qwen3-coder",          # Qwen3 Coder
+        "qwen-coder",           # Qwen2.5 Coder 32B
+        "codestral",            # Mistral code specialist
+        "gpt-4.1",              # OpenAI coding model (opt-in key)
+        "claude-sonnet",        # Anthropic (opt-in key)
+        "gemini-pro",           # Gemini 2.5 Pro
+        "grok-4",               # Grok 4 (opt-in key)
+        "llama-70b",            # Fast fallback
     ],
 
-    # Melhor para raciocínio: análise, planejamento, chain-of-thought, agentes
+    # Reasoning: analysis, planning, chain-of-thought, agent verification
     "best-reasoner": [
-        "deepseek-reasoner",    # R1 — raciocínio passo-a-passo (o1-like)
-        "qwen-reasoner",        # QwQ-32B — forte em lógica e math
-        "claude-sonnet",        # Melhor raciocínio da Anthropic
-        "gpt-4o",               # Sólido e confiável
-        "gemini-pro",           # Contexto longo, bom em análise
-        "gemini-flash",         # Gemini 2.0 Flash — fallback rápido
-        "grok-3",               # Alternativa xAI
+        "deepseek-v4-pro",      # DeepSeek V4 Pro
+        "glm-5.4",              # Z.ai GLM 5.4
+        "qwen4-max",            # Qwen 4 Max
+        "deepseek-reasoner",    # DeepSeek R1
+        "qwen-reasoner",        # QwQ-32B
+        "o4-mini",              # OpenAI reasoning (opt-in key)
+        "gemini-pro",           # Long-context reasoning
+        "claude-sonnet",        # Anthropic (opt-in key)
+        "grok-4",               # xAI Grok 4 (opt-in key)
     ],
 
     # Melhor em velocidade: respostas rápidas, pipelines de alta frequência

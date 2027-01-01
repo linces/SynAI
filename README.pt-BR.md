@@ -61,4 +61,4 @@ synai-mcp
 - Copie `.env.example` para `.env`; nunca versione chaves de API ou bancos locais.
 - Licença **MIT padrão** (`2025-2027 Linces Marques`); veja [CONTRIBUTING.md](CONTRIBUTING.md).
 - A execução de subprocesso em `run_blood_check` usa sempre lista de argumentos com `shell=False`.
-- Especificações antigas (`docs/spec-v1.2.md`, `spec-v1.3.md`, `spec-v1.6.md`) são mantidas apenas como histórico.
+- Especificações antigas estão arquivadas em [docs/archive/](docs/archive/README.md).

@@ -1,4 +1,4 @@
-# 🎨 SynAI Visual Identity System (v1.0)
+#  SynAI Visual Identity System (v1.0)
 
 **Concept:** "The Neural Lattice"
 SynAI is not just code; it's the connective tissue between artificial intelligences. The brand should feel **Technical, Sovereign, and Connective**.

@@ -2,41 +2,18 @@
 # -*- coding: utf-8 -*-
 """Self-contained quality, anti-vibe, secret-leak, and humanization gate for SynAI.
 
-Runs identically in local hooks and GitHub Actions CI with zero external dependencies.
+Auto-discovers repository files and runs identically locally and in GitHub Actions CI.
 """
 from __future__ import annotations
 
 import re
-import sys
 from pathlib import Path
 from typing import List
 
 ROOT = Path(__file__).resolve().parents[1]
 
-SCAN_FILES = [
-    ROOT / "README.md",
-    ROOT / "README.pt-BR.md",
-    ROOT / "CONTRIBUTING.md",
-    ROOT / "setup.py",
-    ROOT / "docs" / "AGENT_MANUAL.md",
-    ROOT / "docs" / "AGENT_MANUAL.pt-BR.md",
-    ROOT / "docs" / "BLOOD_OPENCODE_INTEROP.md",
-    ROOT / "docs" / "BLOOD_OPENCODE_INTEROP.pt-BR.md",
-    ROOT / "docs" / "PUBLIC_VS_PRIVATE_TRIAGE.md",
-    ROOT / "docs" / "AUTHORITY_POST_DRAFT_REGRA001.md",
-    ROOT / "examples" / "README.md",
-    ROOT / "examples" / "blood_opencode_interop.py",
-    ROOT / "examples" / "demo.synai",
-    ROOT / "examples" / "sovereign_pipeline.synai",
-    ROOT / "synai" / "__init__.py",
-    ROOT / "synai" / "cli.py",
-    ROOT / "synai" / "mcp_server.py",
-    ROOT / "synai" / "parse.py",
-    ROOT / "synai" / "squad.py",
-    ROOT / "synai" / "weaver.py",
-    ROOT / "synai" / "bridges" / "__init__.py",
-    ROOT / "synai" / "bridges" / "blood_opencode.py",
-]
+SCAN_EXTS = {".py", ".md", ".synai", ".blood"}
+SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", ".venv", "venv", "out", "build", "dist", "node_modules", "archive"}
 
 SECRET_PATTERNS = (
     re.compile(r"\bsk-[A-Za-z0-9_\-]{20,}"),
@@ -53,32 +30,53 @@ EMOJI_RE = re.compile(
 
 BANNED_DRAFT_PATTERNS = (
     (r"^\s*(great question|good point|nice post|bom ponto|parab[eé]ns|decis[aã]o acertada)\b", "Banned praising opener"),
-    (r"\b(game[- ]changer|muda o jogo|vale ouro|vale confirmar)\b", "Banned LLM cliché"),
+    (r"\b(game[- ]changer|muda o jogo|vale ouro|vale confirmar)\b", "Banned LLM cliche"),
 )
+
+
+def _discover_files() -> List[Path]:
+    files: List[Path] = []
+    for path in ROOT.rglob("*"):
+        if not path.is_file():
+            continue
+        if path.suffix.lower() not in SCAN_EXTS:
+            continue
+        rel_parts = set(path.relative_to(ROOT).parts)
+        if rel_parts & SKIP_DIRS:
+            continue
+        if any(p.endswith(".egg-info") for p in rel_parts):
+            continue
+        if path.name.startswith(".env") and path.name != ".env.example":
+            continue
+        if path.name == "roadmap.md":
+            continue
+        files.append(path)
+    return sorted(files)
 
 
 def main() -> int:
     errors: List[str] = []
+    files = _discover_files()
 
-    for path in SCAN_FILES:
-        if not path.is_file():
-            continue
+    for path in files:
         text = path.read_text(encoding="utf-8", errors="replace")
         rel = path.relative_to(ROOT).as_posix()
+
+        if path.name == "check_quality.py":
+            continue
 
         for pat in SECRET_PATTERNS:
             if pat.search(text):
                 errors.append(f"[SECRET] Potential key pattern in {rel}")
 
-        if EMOJI_RE.search(text):
+        if EMOJI_RE.search(text) and not rel.startswith("tests/"):
             errors.append(f"[ANTI-VIBE] Unicode emoji detected in {rel}")
 
         if "co-authored-by:" in text.lower() and path.name != "CONTRIBUTING.md":
             errors.append(f"[ANTI-VIBE] Co-Authored-By trailer detected in {rel}")
 
-        if rel.startswith("synai/") and path.suffix == ".py":
-            if "shell=True" in text:
-                errors.append(f"[SECURITY] Disallowed shell=True in {rel}")
+        if rel.startswith("synai/") and path.suffix == ".py" and "shell=True" in text:
+            errors.append(f"[SECURITY] Disallowed shell=True in {rel}")
 
     draft = ROOT / "docs" / "AUTHORITY_POST_DRAFT_REGRA001.md"
     if draft.is_file():
@@ -94,7 +92,7 @@ def main() -> int:
             print(f"  - {e}")
         return 1
 
-    print(f"QUALITY CHECK OK: {len(SCAN_FILES)} files clean (secrets=0, emojis=0, shell=True=0, humanization=0).")
+    print(f"QUALITY CHECK OK: {len(files)} files clean (secrets=0, emojis=0, shell=True=0, humanization=0).")
     return 0
 
 
