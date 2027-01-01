@@ -1,0 +1,210 @@
+# -*- coding: utf-8 -*-
+"""Minimal dependency-free MCP (Model Context Protocol) stdio server for SynAI.
+
+Implements JSON-RPC 2.0 over stdin/stdout (newline-delimited) exposing:
+- synai_export_manifest
+- synai_check_graph
+- synai_route_profile
+- synai_blood_check
+- synai_generate_opencode_config
+
+Usage:
+    python -m synai.mcp_server
+"""
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from .bridges import (
+    export_agent_manifest,
+    generate_opencode_config,
+    run_blood_check,
+)
+from .parse import parse_synai
+from .profiles import MODEL_PROFILES, resolve_model
+from .weave import build_synai
+from .weaver import weave_linker
+
+SERVER_INFO = {"name": "synai-mcp", "version": "1.7.0"}
+PROTOCOL_VERSION = "2024-11-05"
+
+TOOLS: List[Dict[str, Any]] = [
+    {
+        "name": "synai_export_manifest",
+        "description": "Export a SynAI .synai source string or AST JSON to portable synai-agent-manifest/v1 with explicit needs.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "source": {"type": "string", "description": "Raw .synai DSL source or JSON AST string."},
+                "project_name": {"type": "string", "default": "synai-pipeline"},
+            },
+            "required": ["source"],
+        },
+    },
+    {
+        "name": "synai_check_graph",
+        "description": "Validate a SynAI .synai source or AST JSON and check for DAG cycles without calling any LLM.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "source": {"type": "string", "description": "Raw .synai DSL source or JSON AST string."},
+            },
+            "required": ["source"],
+        },
+    },
+    {
+        "name": "synai_route_profile",
+        "description": "Resolve a semantic SynAI model profile (best-coder, best-reasoner, best-fast, best-free, best-local, auto).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "profile": {"type": "string", "default": "best-free"},
+            },
+        },
+    },
+    {
+        "name": "synai_blood_check",
+        "description": "Run `blood check` or `blood test` safely (shell=False) on a target path.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "target_path": {"type": "string"},
+                "mode": {"type": "string", "enum": ["check", "test"], "default": "check"},
+            },
+            "required": ["target_path"],
+        },
+    },
+    {
+        "name": "synai_generate_opencode_config",
+        "description": "Return an opencode.jsonc snippet enabling the local SynAI MCP stdio server.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+]
+
+
+def _load_ast_from_source(raw: str) -> Dict[str, Any]:
+    txt = str(raw or "").strip()
+    if not txt:
+        raise ValueError("source must not be empty.")
+    if txt.startswith("{"):
+        parsed = json.loads(txt)
+        return parsed.get("validated_ast", parsed)
+    ast = parse_synai(txt)
+    return build_synai(ast)
+
+
+def _call_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
+    if name == "synai_export_manifest":
+        ast = _load_ast_from_source(str(args.get("source") or ""))
+        return export_agent_manifest(ast, project_name=str(args.get("project_name") or "synai-pipeline"))
+
+    if name == "synai_check_graph":
+        ast = _load_ast_from_source(str(args.get("source") or ""))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            summary = weave_linker(ast, str(Path(tmpdir) / "check.synx"))
+            linked = json.loads((Path(tmpdir) / "check_linked.synx").read_text(encoding="utf-8"))
+        return {
+            "ok": True,
+            "summary": summary,
+            "nodes": linked["metadata"]["nodes"],
+            "edges": linked["metadata"]["edges"],
+            "version": linked["metadata"]["version"],
+        }
+
+    if name == "synai_route_profile":
+        prof = str(args.get("profile") or "best-free").strip()
+        return {
+            "profile": prof,
+            "resolved": resolve_model(prof),
+            "available_profiles": sorted(MODEL_PROFILES.keys()),
+        }
+
+    if name == "synai_blood_check":
+        return run_blood_check(
+            str(args.get("target_path") or "."),
+            mode=str(args.get("mode") or "check"),
+        )
+
+    if name == "synai_generate_opencode_config":
+        return {"opencode_jsonc": generate_opencode_config(enabled=True)}
+
+    raise ValueError(f"Unknown tool: {name}")
+
+
+def handle_rpc_request(req: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Pure JSON-RPC 2.0 request handler (unit-testable offline)."""
+    method = str(req.get("method") or "")
+    req_id = req.get("id")
+    params = req.get("params") or {}
+
+    if method == "notifications/initialized":
+        return None
+
+    if method == "initialize":
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "result": {
+                "protocolVersion": PROTOCOL_VERSION,
+                "capabilities": {"tools": {}},
+                "serverInfo": SERVER_INFO,
+            },
+        }
+
+    if method == "tools/list":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}}
+
+    if method == "tools/call":
+        t_name = str(params.get("name") or "")
+        t_args = params.get("arguments") or {}
+        try:
+            data = _call_tool(t_name, t_args)
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}],
+                    "isError": False,
+                },
+            }
+        except Exception as exc:
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "content": [{"type": "text", "text": f"Error: {exc}"}],
+                    "isError": True,
+                },
+            }
+
+    return {
+        "jsonrpc": "2.0",
+        "id": req_id,
+        "error": {"code": -32601, "message": f"Method not found: {method}"},
+    }
+
+
+def main() -> None:
+    for line in sys.stdin:
+        raw = line.strip()
+        if not raw:
+            continue
+        try:
+            req = json.loads(raw)
+        except json.JSONDecodeError:
+            err = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}
+            sys.stdout.write(json.dumps(err) + "\n")
+            sys.stdout.flush()
+            continue
+        resp = handle_rpc_request(req)
+        if resp is not None:
+            sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
+            sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    main()

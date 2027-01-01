@@ -7,6 +7,7 @@ from .parse import parse_synai
 from .weave import build_synai
 from .weaver import weave_linker
 from .runtime import SynRuntime
+from .bridges import export_agent_manifest
 
 @click.group()
 def cli():
@@ -154,6 +155,47 @@ def run(synx_path, real, policy, api_key, xai_key, google_key):
             click.echo(f"🔗 Conectando {stmt['from']}.output → {stmt['to']}.input (data: {from_data}, options: {stmt['options']})")
 
     click.echo("Execução concluída.")
+
+
+def _load_ast_file(file_path: str):
+    with open(file_path, 'r', encoding='utf-8') as f:
+        content = f.read()
+    if file_path.lower().endswith(('.synx', '.json')):
+        data = json.loads(content)
+        return data.get('validated_ast', data)
+    ast = parse_synai(content)
+    return build_synai(ast)
+
+
+@cli.command(name='check')
+@click.argument('file_path')
+def check_cmd(file_path):
+    """Valida um arquivo .synai ou AST .synx/.json e detecta ciclos sem chamar LLM."""
+    import tempfile
+    ast = _load_ast_file(file_path)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        out_path = os.path.join(tmpdir, 'check.synx')
+        summary = weave_linker(ast, out_path)
+    click.echo(f"OK: {summary}")
+
+
+@cli.command(name='export-manifest')
+@click.argument('file_path')
+@click.option('-o', '--output', default=None, help='Arquivo JSON de destino.')
+@click.option('--project', default='synai-pipeline', help='Nome do projeto no manifesto.')
+def export_manifest_cmd(file_path, output, project):
+    """Exporta um fluxo .synai ou .synx para synai-agent-manifest/v1 (JSON portavel)."""
+    ast = _load_ast_file(file_path)
+    manifest = export_agent_manifest(ast, project_name=project)
+    rendered = json.dumps(manifest, indent=2, ensure_ascii=False)
+    if output:
+        os.makedirs(os.path.dirname(output) or '.', exist_ok=True)
+        with open(output, 'w', encoding='utf-8') as of:
+            of.write(rendered)
+        click.echo(f"Manifesto salvo em {output}")
+    else:
+        click.echo(rendered)
+
 
 if __name__ == '__main__':
     cli()

@@ -140,11 +140,12 @@ def import_agent_manifest(manifest: Dict[str, Any]) -> Dict[str, Any]:
 
 def generate_opencode_config(
     *,
-    synai_command: str = "synai",
+    synai_command: str = "synai-mcp",
     mcp_command: Optional[List[str]] = None,
+    enabled: bool = True,
 ) -> str:
-    """Returns a minimal OpenCode (`opencode.jsonc`) snippet to invoke SynAI workflows."""
-    cmd = mcp_command or ["python", "-m", "synai.cli"]
+    """Returns a minimal OpenCode (`opencode.jsonc`) snippet invoking the local SynAI MCP stdio server."""
+    cmd = mcp_command or ["python", "-m", "synai.mcp_server"]
     payload = {
         "$schema": "https://opencode.ai/config.json",
         "agent": {
@@ -157,8 +158,8 @@ def generate_opencode_config(
             "synai": {
                 "type": "local",
                 "command": cmd,
-                "enabled": False,
-                "comment": f"Enable after installing SynAI locally ({synai_command}).",
+                "enabled": bool(enabled),
+                "comment": f"Local stdio MCP server ({synai_command}).",
             }
         },
     }

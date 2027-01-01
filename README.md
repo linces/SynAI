@@ -13,7 +13,10 @@ DSL declarativa em Python para orquestracao de agentes e pipelines multi-LLM com
 ```bash
 pip install -e .
 python examples/blood_opencode_interop.py
-pytest -q tests/
+synai check examples/demo.synai
+synai export-manifest examples/demo.synai --project demo
+synai-mcp   # servidor MCP stdio local (zero dependencias extras)
+pytest -q tests/test_gateway_v4_drivers.py tests/test_v17_consolidation_and_bridge.py tests/test_mcp_and_cli.py
 ```
 
 ## Provedores suportados (`9`)
