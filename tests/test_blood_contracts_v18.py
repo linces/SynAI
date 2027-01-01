@@ -62,7 +62,9 @@ def test_validate_effects_and_blood_stub():
 
     stub = export_blood_contract_stub(man)
     assert "namespace order_engine" in stub
+    assert "@derive(Copy)" in stub
     assert "pub struct BridgeError {}" in stub
+    assert "if task.id.is_empty() { fail BridgeError {} }" in stub
     assert "pub fn run_reviewer" in stub
     assert "declared needs: { LlmClient }" in stub
     assert "declared needs: { LlmClient, Process }" in stub

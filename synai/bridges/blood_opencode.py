@@ -309,6 +309,7 @@ def export_blood_contract_stub(manifest: Dict[str, Any]) -> str:
         "// Compatible with Blood v0.0.30 (pre-alpha).",
         f"namespace {ns}",
         "",
+        "@derive(Copy)",
         "pub struct BridgeError {}",
         "",
         "pub struct AgentTask {",
@@ -330,6 +331,7 @@ def export_blood_contract_stub(manifest: Dict[str, Any]) -> str:
             [
                 f"// declared needs: {{ {needs_clause} }}",
                 f"pub fn run_{ag_fn}(task: AgentTask) -> AgentResult fails {{ BridgeError }} {{",
+                "    if task.id.is_empty() { fail BridgeError {} }",
                 "    AgentResult { ok: true, output: task.payload.clone() }",
                 "}",
                 "",

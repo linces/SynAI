@@ -59,4 +59,4 @@ jobs:
           cp out/sovereign_flow.blood /tmp/synai_blood_pkg/sovereign_flow.blood
           cd /tmp/synai_blood_pkg
           blood check
-          blood lint || true
+          blood lint
