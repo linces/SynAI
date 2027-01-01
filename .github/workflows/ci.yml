@@ -49,10 +49,14 @@ jobs:
           mkdir -p out
           synai export-blood-stub examples/sovereign_pipeline.synai --project sovereign_flow -o out/sovereign_flow.blood
           cat out/sovereign_flow.blood
-      - name: Install official Blood CLI (pre-alpha) and check stub
+      - name: Install official Blood CLI (0.0.30+) and check stub in real package
         run: |
           curl -fsSL https://blood-lang.org/install.sh | sh
           export PATH="$HOME/.blood/bin:$PATH"
-          command -v blood || { echo "blood binary not found after install"; exit 1; }
-          blood --version || true
-          blood check out/sovereign_flow.blood
+          blood --version
+          rm -rf /tmp/synai_blood_pkg
+          blood new /tmp/synai_blood_pkg
+          cp out/sovereign_flow.blood /tmp/synai_blood_pkg/src/sovereign_flow.blood
+          cd /tmp/synai_blood_pkg
+          blood check
+          blood lint || true
