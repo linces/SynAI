@@ -56,7 +56,8 @@ jobs:
           blood --version
           rm -rf /tmp/synai_blood_pkg
           blood new /tmp/synai_blood_pkg
-          cp out/sovereign_flow.blood /tmp/synai_blood_pkg/src/sovereign_flow.blood
+          ls -la /tmp/synai_blood_pkg
+          cp out/sovereign_flow.blood /tmp/synai_blood_pkg/sovereign_flow.blood
           cd /tmp/synai_blood_pkg
           blood check
           blood lint || true
