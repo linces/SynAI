@@ -13,7 +13,7 @@ This study relies exclusively on public official sources. Zero external code is 
 
 ## Side-by-Side Comparison
 
-| Dimension | SynAI (`v1.9.0`) | Blood (`anomalyco/blood`) | OpenCode (`opencode.ai`) |
+| Dimension | SynAI (`v1.9.1`) | Blood (`anomalyco/blood`) | OpenCode (`opencode.ai`) |
 | :--- | :--- | :--- | :--- |
 | **Role** | Declarative Python DSL for orchestrating multi-LLM pipelines with fallback routing. | Compiled systems language (LLVM/WASM) built for AI coding agents. | Terminal/desktop AI coding agent with MCP support and 200+ models. |
 | **License / status** | OSS (`linces/SynAI`), Python `3.10+`. | MIT, pre-alpha (crypto/TLS unaudited per official README). | OSS, active terminal agent. |
@@ -37,7 +37,7 @@ Because each tool owns a distinct layer, they cooperate cleanly with zero hard c
 
 ## Verified Compiler Status (`blood 0.0.30`)
 
-- **Closed gap:** GitHub Actions CI (`blood-check` job) now installs the official **Blood `0.0.30`** toolchain, scaffolds a real package via `blood new`, injects the `.blood` stub generated from `examples/sovereign_pipeline.synai`, and passes **`blood check`** (verified green in [run/53194023447](https://github.com/linces/SynAI/actions/runs/53194023447)).
+- **Closed gap:** GitHub Actions CI (`blood-check` job) installs the official **Blood `0.0.30`** toolchain, scaffolds a real package via `blood new`, injects the `.blood` stub generated from `examples/sovereign_pipeline.synai` (with `@derive(Copy)` and active `if task.id.is_empty() { fail BridgeError {} }` guard), and enforces **both `blood check` and `blood lint` strictly** (zero errors, zero advices; verified green in [run/53194654692](https://github.com/linces/SynAI/actions/runs/53194654692)).
 - **Remaining caveat:** Blood is still pre-alpha (no pre-1.0 backward-compatibility guarantee), so future Blood releases may require adjusting generated stub idioms.
 
 ## Compliance Guarantees

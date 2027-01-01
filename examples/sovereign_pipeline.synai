@@ -1,4 +1,4 @@
-// SynAI v1.8.0 — Example: Sovereign Multi-Provider Fallback Pipeline
+// SynAI v1.9.1 — Example: Sovereign Multi-Provider Fallback Pipeline
 //
 // Offline validation (zero API keys):
 //   synai check examples/sovereign_pipeline.synai

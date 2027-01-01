@@ -1,4 +1,4 @@
-# SynAI (`v1.9.0`)
+# SynAI (`v1.9.1`)
 
 [![CI](https://github.com/linces/SynAI/actions/workflows/ci.yml/badge.svg)](https://github.com/linces/SynAI/actions/workflows/ci.yml)
 
@@ -18,9 +18,9 @@ synai export-blood-stub examples/demo.synai --project demo
 synai-mcp
 ```
 
-## Principais Recursos (`v1.9.0`)
+## Principais Recursos (`v1.9.1`)
 
-- **9 drivers de provedores com fallback automático:** Anthropic, OpenAI, Google Gemini, xAI Grok, DeepSeek, OpenRouter, Groq, Ollama (local) e NVIDIA NIM (`NvidiaDriver` reexportado em `synai`).
+- **9 drivers e catálogo 2026/2027:** Anthropic, OpenAI (`gpt-4.1`, `o3-mini`, `o4-mini`, `gpt-5`), Google Gemini, xAI Grok (`grok-4`), DeepSeek (`deepseek-v4`, `deepseek-v4-pro`, `deepseek-reasoner`), OpenRouter (`qwen4-max`, `qwen-3.8`, `qwen3-coder`, `glm-5.4`, `glm-5.3`, `kimi-k2`, `llama-4-maverick`, `llama-4-scout`, `mistral-medium-3`), Groq, Ollama (local) e NVIDIA NIM (`NvidiaDriver`). Os perfis `best-coder`/`best-reasoner` priorizam DeepSeek V4 Pro -> GLM 5.4 -> Qwen 4 Max antes de provedores pagos opcionais.
 - **Perfis semânticos de modelo:** roteie por intenção (`best-coder`, `best-reasoner`, `best-fast`, `best-free`, `best-rag`, `best-writer`, `best-local`, `auto`) sem fixar IDs no código.
 - **Detecção de ciclos no DAG (`synai/weaver.py`):** rejeita loops infinitos com `nx.simple_cycles` e exporta `links` compatível com NetworkX 3.x.
 - **Squads e memória limitada (`synai/squad.py`):** `AgentIdentity` com `needs` explícitos, `MemoryBuffer` FIFO e `SquadRegistry` filtrando por capacidade e `allowed_effects`.
@@ -31,7 +31,8 @@ synai-mcp
   - `parse_blood_check_output` + `check_and_repair_loop` (diagnósticos estruturados + loop limitado de correção)
   - `export_opencode_skill_file` (grava `.opencode/skills/synai/SKILL.md` e `opencode.jsonc`)
   - `run_blood_check` (lista de argumentos, `shell=False`, fallback previsível `blood_not_installed`)
-- **Verificação real no CI com Blood `0.0.30`:** o GitHub Actions cria um pacote real via `blood new`, copia o stub `.blood` gerado e passa no `blood check` em todo push e tag (run `53194023447` verde).
+- **Verificação real no CI com Blood `0.0.30` (`blood check` + `blood lint` estritos):** o GitHub Actions cria um pacote real via `blood new`, copia o stub `.blood` gerado (`@derive(Copy)` + guard ativo `BridgeError`) e valida ambos os comandos em todo push e tag.
+- **Gate automático de qualidade (`scripts/check_quality.py`):** varre todos os `.py`/`.md`/`.synai`/`.blood` contra segredos, emojis, `shell=True` e clichês de LLM.
 - **Servidor MCP stdio zero-dependência (`synai/mcp_server.py`):** servidor JSON-RPC 2.0 (`synai-mcp`) expondo 7 tools para agentes de terminal.
 
 ## Perfis de Modelo

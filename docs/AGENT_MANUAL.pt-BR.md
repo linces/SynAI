@@ -1,4 +1,4 @@
-# Manual de Agentes do SynAI (`v1.9.0`)
+# Manual de Agentes do SynAI (`v1.9.1`)
 
 [English](AGENT_MANUAL.md) | **Português (BR)**
 
@@ -23,7 +23,7 @@ Guia operacional para agentes de linha de comando (OpenCode, Blood agents ou scr
 | `synai export-manifest <arquivo> [--project] [-o]` | Exporta `synai-agent-manifest/v1` JSON | Não |
 | `synai validate-effects <arquivo> --allow llm,fs` | Sai com código `1` se exceder `needs` | Não |
 | `synai export-blood-stub <arquivo> [--project] [-o]` | Gera stub clean-room `.blood` | Não |
-| `synai run <val.synx> [--real] [--policy free]` | Executa workflow (mock por padrão) | Só com `--real` |
+| `synai run <val.synx> [--real] [--policy free] [--api-key] [--xai-key] [--google-key]` | Executa workflow (ordem topológica, event loop único, mock por padrão) | Só com `--real` |
 | `synai-mcp` | Inicia servidor MCP stdio sem dependências extras | Não |
 
 ## 3. Servidor MCP Stdio (`synai-mcp`)
@@ -72,4 +72,6 @@ safe = reg.route_by_capability("review", allowed_effects=("llm",))
 - Nunca versione `.env`, chaves de API ou bancos `.db` locais.
 - Mantenha `run_blood_check` sempre em lista de argumentos (`shell=False`).
 - Teste sempre offline com `runner` / `check_fn` simulado antes de usar chaves reais.
+- Agentes `TOOL` não recebem o efeito `"llm"` automaticamente.
+- Rode `python scripts/check_quality.py` antes de abrir um PR.
 - Use `MemoryBuffer(max_items=50)` para evitar crescimento ilimitado de contexto.
