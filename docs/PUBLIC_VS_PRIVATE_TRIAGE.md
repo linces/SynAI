@@ -1,28 +1,30 @@
-# Triagem Publico vs Privado (Consolidacao v1.7.0)
+# Public vs Private Triage (`v1.8.0`)
 
-Registro objetivo do que foi consolidado no repositorio publico `https://github.com/linces/SynAI` a partir dos projetos locais `SynAIPremium` e `SuperAgente`, e do que permanece estritamente privado.
+Objective record of what was consolidated into public `https://github.com/linces/SynAI` and what remains strictly private.
 
-## 1. O que entrou no `linces/SynAI` publico
+## 1. Included in Public `linces/SynAI`
 
-| Origem | Item consolidado | Motivo |
+| Source | Consolidated Item | Reason |
 | :--- | :--- | :--- |
-| `SynAI` (base `v1.6`) | Parser Lark, validator `weave.py`, runtime assincrono, router e `9` drivers (`Anthropic`, `OpenAI`, `Google`, `Grok`, `DeepSeek`, `OpenRouter`, `Groq`, `Ollama`, `NvidiaDriver NIM`). | Nucleo open-source ja publico; `NvidiaDriver` agora reexportado em `synai/__init__.py`. |
-| `SynAIPremium` (`synai/weaver.py`) | Deteccao de ciclos (`nx.simple_cycles`) e `json_graph.node_link_data(G, edges="links")` (correcao NetworkX 3.x), sem emojis nos logs. | Unica melhoria tecnica de codigo em `SynAIPremium` ausente no publico `v1.6`. |
-| `SuperAgente` (padrao conceitual clean-room) | Novo `synai/squad.py`: `AgentIdentity`, `MemoryBuffer` limitado (FIFO), `SquadMember`, `SquadRegistry` com roteamento por capacidade e filtro `allowed_effects`. | Reimplementacao limpa do zero, sem estado privado nem banco de dados. |
-| Estudo publico clean-room (`Blood` / `OpenCode`) | Novo `synai/bridges/blood_opencode.py`: export/import `synai-agent-manifest/v1`, snippet `opencode.jsonc`, gerador `SKILL.md` e `run_blood_check` (`shell=False`). | Interoperabilidade sem copiar codigo externo e sem depender de parceria formal. |
+| `SynAI` base (`v1.6`) | Lark parser, `weave.py` validator, async runtime, router, and `9` provider drivers (`Anthropic`, `OpenAI`, `Google`, `Grok`, `DeepSeek`, `OpenRouter`, `Groq`, `Ollama`, `NvidiaDriver`). | Existing open-source core; `NvidiaDriver` now re-exported in `synai/__init__.py`. |
+| `SynAIPremium` (`synai/weaver.py`) | Cycle detection (`nx.simple_cycles`) + `node_link_data(G, edges="links")` (NetworkX 3.x fix), clean ASCII logs. | Only code improvement in `SynAIPremium` missing from public `v1.6`. |
+| Clean-room pattern (`SuperAgente` concept) | `synai/squad.py`: `AgentIdentity`, bounded FIFO `MemoryBuffer`, `SquadMember`, `SquadRegistry` with `allowed_effects` filter. | Reimplemented from scratch; zero private state or databases. |
+| Clean-room interop (`Blood` / `OpenCode`) | `synai/bridges/blood_opencode.py`: `synai-agent-manifest/v1` import/export, `validate_manifest_effects`, `export_blood_contract_stub`, `parse_blood_check_output`, `check_and_repair_loop`, `export_opencode_skill_file`, `run_blood_check` (`shell=False`). | Interoperability with zero copied external code. |
+| Packaging & DX (`v1.7.0–v1.8.0`) | Zero-dependency MCP stdio server (`synai-mcp`), CLI `check` / `export-manifest` / `validate-effects` / `export-blood-stub`, GitHub Actions CI (`3.10–3.13`), EN/PT-BR manuals. | Self-contained developer and agent experience. |
 
-## 2. O que permaneceu PRIVADO (e por que)
+## 2. Kept STRICTLY PRIVATE (With Reason)
 
-| Origem | Item bloqueado | Motivo |
+| Source | Excluded Item | Reason |
 | :--- | :--- | :--- |
-| `SynAI` / `SynAIPremium` | `.env`, `.env.backup` | Chaves de API e segredos locais (ja cobertos por `.gitignore`). |
-| `SynAIPremium` | `docs/Premium.odt`, `docs/Kit de Engenharia Reversa.odt` | Material comercial fechado e conteudo sensivel fora do escopo OSS. |
-| `SuperAgente` | `backend/.env` | Credenciais e chaves de provedores. |
-| `SuperAgente` | `memory_vault.db`, `brain.db`, `super_agente.db` | Bancos locais com historico/estado privado. |
-| `SuperAgente` | `backend/app/agents/juridico/themis.py` | Dominio juridico privado (Air-Gap). |
-| `SuperAgente` | `backend/app/agents/linces/jarvis.py`, `lifeos*`, `ingest_lifeos_manual.py` | Dados pessoais e automacoes LifeOS. |
-| `SuperAgente` | `zaptvupt/hermes.py`, `netsec.py`, `shell.py` | Integracoes internas e execucao operacional privada. |
+| `SynAI` / `SynAIPremium` | `.env`, `.env.backup` | API keys and local secrets (covered by `.gitignore`). |
+| `SynAIPremium` | `docs/Premium.odt`, `docs/Kit de Engenharia Reversa.odt` | Closed commercial material outside OSS scope. |
+| `SuperAgente` | `backend/.env` | Provider credentials. |
+| `SuperAgente` | `memory_vault.db`, `brain.db`, `super_agente.db` | Local SQLite state with private history. |
+| `SuperAgente` | `backend/app/agents/juridico/themis.py` | Private legal domain (air-gapped). |
+| `SuperAgente` | `backend/app/agents/linces/jarvis.py`, `lifeos*`, `ingest_lifeos_manual.py` | Personal LifeOS data and automations. |
+| `SuperAgente` | `zaptvupt/hermes.py`, `netsec.py`, `shell.py` | Internal infrastructure and private execution scripts. |
 
-## 3. Verificacao de seguranca
-- Nenhum `.env`, `.db`, chave de API, dado de cliente ou caminho interno foi copiado para `linces/SynAI`.
-- Todos os testes em `tests/` rodam 100% offline com mocks/fixtures.
+## 3. Verification
+
+- Zero `.env`, `.db`, API keys, client records, or private paths exist in `linces/SynAI`.
+- All CI tests run 100% offline with mocks/fixtures.

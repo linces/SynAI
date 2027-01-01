@@ -1,15 +1,56 @@
-# SynAI Agent Manual (`v1.7.0`)
+# SynAI Agent Manual (`v1.8.0`)
 
-Guia pratico e curto para agentes de linha de comando (OpenCode, Blood agents ou scripts autonomos) operarem o SynAI com seguranca e baixo custo.
+**English** | [Português (BR)](AGENT_MANUAL.pt-BR.md)
 
-## 1. Fluxo seguro em 5 passos
-1. **Parse e validacao:** valide o `.synai` com `parse_synai()` e `build_synai()` antes de acionar qualquer API paga.
-2. **Linkagem com deteccao de ciclos:** execute `weave_linker(ast, path)` para rejeitar loops infinitos no grafo.
-3. **Revisao de efeitos (`needs`):** exporte o manifesto com `export_agent_manifest(ast)` e confira se cada agente declara apenas os efeitos necessarios (`llm`, `fs`, `network`, `clock`, `mcp`, `shell`).
-4. **Roteamento semantico:** prefira `best-free`, `best-local`, `best-fast`, `best-coder` ou `best-reasoner` em vez de fixar nome de modelo em codigo.
-5. **Verificacao deterministica:** ao alterar codigo Blood, use `run_blood_check(path, mode="check")` (`shell=False`) antes de considerar a etapa pronta.
+Operational manual for CLI agents (OpenCode, Blood agents, or custom scripts) integrating with SynAI safely and cheaply.
 
-## 2. Roteamento de squad com menor privilegio
+## 1. Safe 5-Step Workflow
+
+1. **Validate syntax & DAG cycles:** run `synai check <file.synai>` (or MCP `synai_check_graph`) before calling any paid LLM.
+2. **Export portable manifest:** run `synai export-manifest <file.synai> --project <name>` to produce `synai-agent-manifest/v1`.
+3. **Enforce least-privilege effects:** run `synai validate-effects <file.synai> --allow llm` (add `fs`, `network`, `clock`, `mcp`, `shell` only when required).
+4. **Route via semantic profiles:** prefer `best-free`, `best-local`, `best-fast`, `best-coder`, or `best-reasoner` instead of hardcoded vendor models.
+5. **Close the loop with deterministic checks:** when editing Blood modules, export a contract stub (`synai export-blood-stub`) and run `check_and_repair_loop()` with a tight retry budget (`max_retries=2`).
+
+## 2. CLI Reference
+
+| Command | Purpose | Network / Keys |
+| :--- | :--- | :--- |
+| `synai parse <file.synai> [-o ast.json]` | Parse DSL to AST JSON | None |
+| `synai build <file.synai> [-o val.synx]` | Validate AST schema | None |
+| `synai link <val.synx>` | Link DAG & reject cycles (`edges="links"`) | None |
+| `synai check <file.synai\|.synx>` | Parse + validate + cycle check in one step | None |
+| `synai export-manifest <file> [--project] [-o]` | Export `synai-agent-manifest/v1` JSON | None |
+| `synai validate-effects <file> --allow llm,fs` | Exit `1` if any agent exceeds allowed `needs` | None |
+| `synai export-blood-stub <file> [--project] [-o]` | Emit clean-room `.blood` contract stub | None |
+| `synai run <val.synx> [--real] [--policy free]` | Execute workflow (mock by default) | Only with `--real` |
+| `synai-mcp` | Start zero-dependency stdio MCP server | None |
+
+## 3. MCP Stdio Server (`synai-mcp`)
+
+Run `python -m synai.mcp_server` (or `synai-mcp`) using newline-delimited JSON-RPC 2.0 over stdin/stdout.
+
+| Tool | Inputs | Returns |
+| :--- | :--- | :--- |
+| `synai_export_manifest` | `source`, `project_name?` | `synai-agent-manifest/v1` JSON |
+| `synai_check_graph` | `source` | `ok`, `nodes`, `edges`, `version`, `summary` |
+| `synai_route_profile` | `profile?` | Resolved model chain + available profiles |
+| `synai_blood_check` | `target_path`, `mode?` (`check`\|`test`) | Structured CLI result (`shell=False`) |
+| `synai_generate_opencode_config` | none | Ready `opencode.jsonc` (`enabled: true`) |
+| `synai_validate_effects` | `source`, `allowed_effects?` | `ok`, `checked_agents`, `violations[]` |
+| `synai_export_blood_stub` | `source`, `project_name?` | Clean-room `.blood` contract skeleton |
+
+## 4. OpenCode One-Line Drop-In
+
+```python
+from synai import export_opencode_skill_file
+
+written = export_opencode_skill_file(".", project_name="MyProject")
+print(written)  # .opencode/skills/synai/SKILL.md + opencode.jsonc
+```
+
+## 5. Squads & Bounded Memory
+
 ```python
 from synai import AgentIdentity, SquadRegistry
 
@@ -23,11 +64,12 @@ reg.register(AgentIdentity(
     model_profile="best-reasoner",
 ))
 
-# Seleciona apenas agentes que nao pedem shell/network/fs
-only_llm = reg.route_by_capability("review", allowed_effects=("llm",))
+safe = reg.route_by_capability("review", allowed_effects=("llm",))
 ```
 
-## 3. Seguranca
-- Nunca versionar `.env`, tokens ou dados de clientes.
-- Em testes automatizados, usar sempre mocks ou `runner` injetado (zero chamadas de rede obrigatorias).
-- Usar `MemoryBuffer(max_items=50)` para evitar crescimento ilimitado de contexto entre etapas.
+## 6. Security Rules
+
+- Never commit `.env`, API keys, or local `.db` files.
+- Keep `run_blood_check` strictly on argument-list execution (`shell=False`).
+- Always test offline first with mocked `runner` / `check_fn` hooks.
+- Use `MemoryBuffer(max_items=50)` to prevent unbounded prompt growth.

@@ -1,0 +1,75 @@
+# Manual de Agentes do SynAI (`v1.8.0`)
+
+[English](AGENT_MANUAL.md) | **Português (BR)**
+
+Guia operacional para agentes de linha de comando (OpenCode, Blood agents ou scripts próprios) integrarem com o SynAI com segurança e baixo custo.
+
+## 1. Fluxo Seguro em 5 Passos
+
+1. **Validar sintaxe e ciclos no DAG:** execute `synai check <arquivo.synai>` (ou a tool MCP `synai_check_graph`) antes de acionar qualquer LLM paga.
+2. **Exportar manifesto portável:** execute `synai export-manifest <arquivo.synai> --project <nome>` para gerar `synai-agent-manifest/v1`.
+3. **Aplicar menor privilégio de efeitos:** execute `synai validate-effects <arquivo.synai> --allow llm` (libere `fs`, `network`, `clock`, `mcp` ou `shell` apenas quando necessário).
+4. **Rotear por perfil semântico:** prefira `best-free`, `best-local`, `best-fast`, `best-coder` ou `best-reasoner` em vez de fixar nome de modelo.
+5. **Fechar o ciclo com verificação determinística:** ao mexer em módulos Blood, gere o stub de contrato (`synai export-blood-stub`) e use `check_and_repair_loop()` com teto curto (`max_retries=2`).
+
+## 2. Referência da CLI
+
+| Comando | Finalidade | Rede / Chaves |
+| :--- | :--- | :--- |
+| `synai parse <arquivo.synai> [-o ast.json]` | Converte DSL para AST JSON | Não |
+| `synai build <arquivo.synai> [-o val.synx]` | Valida schema do AST | Não |
+| `synai link <val.synx>` | Linka o DAG e rejeita ciclos (`edges="links"`) | Não |
+| `synai check <arquivo.synai\|.synx>` | Parse + validação + ciclos em 1 comando | Não |
+| `synai export-manifest <arquivo> [--project] [-o]` | Exporta `synai-agent-manifest/v1` JSON | Não |
+| `synai validate-effects <arquivo> --allow llm,fs` | Sai com código `1` se exceder `needs` | Não |
+| `synai export-blood-stub <arquivo> [--project] [-o]` | Gera stub clean-room `.blood` | Não |
+| `synai run <val.synx> [--real] [--policy free]` | Executa workflow (mock por padrão) | Só com `--real` |
+| `synai-mcp` | Inicia servidor MCP stdio sem dependências extras | Não |
+
+## 3. Servidor MCP Stdio (`synai-mcp`)
+
+Execute `python -m synai.mcp_server` (ou `synai-mcp`) com JSON-RPC 2.0 delimitado por quebra de linha em stdin/stdout.
+
+| Tool | Entradas | Retorno |
+| :--- | :--- | :--- |
+| `synai_export_manifest` | `source`, `project_name?` | Manifesto `synai-agent-manifest/v1` |
+| `synai_check_graph` | `source` | `ok`, `nodes`, `edges`, `version`, `summary` |
+| `synai_route_profile` | `profile?` | Cadeia resolvida + perfis disponíveis |
+| `synai_blood_check` | `target_path`, `mode?` (`check`\|`test`) | Resultado estruturado (`shell=False`) |
+| `synai_generate_opencode_config` | nenhum | `opencode.jsonc` pronto (`enabled: true`) |
+| `synai_validate_effects` | `source`, `allowed_effects?` | `ok`, `checked_agents`, `violations[]` |
+| `synai_export_blood_stub` | `source`, `project_name?` | Esqueleto clean-room `.blood` |
+
+## 4. Instalação Rápida no OpenCode
+
+```python
+from synai import export_opencode_skill_file
+
+written = export_opencode_skill_file(".", project_name="MeuProjeto")
+print(written)  # .opencode/skills/synai/SKILL.md + opencode.jsonc
+```
+
+## 5. Squads e Memória Limitada
+
+```python
+from synai import AgentIdentity, SquadRegistry
+
+reg = SquadRegistry()
+reg.register(AgentIdentity(
+    name="reviewer",
+    squad="qa",
+    role="auditor",
+    capabilities=("review",),
+    needs=("llm",),
+    model_profile="best-reasoner",
+))
+
+safe = reg.route_by_capability("review", allowed_effects=("llm",))
+```
+
+## 6. Regras de Segurança
+
+- Nunca versione `.env`, chaves de API ou bancos `.db` locais.
+- Mantenha `run_blood_check` sempre em lista de argumentos (`shell=False`).
+- Teste sempre offline com `runner` / `check_fn` simulado antes de usar chaves reais.
+- Use `MemoryBuffer(max_items=50)` para evitar crescimento ilimitado de contexto.

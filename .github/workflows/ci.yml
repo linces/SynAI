@@ -29,3 +29,5 @@ jobs:
       - name: Run zero-key interop example
         run: |
           python examples/blood_opencode_interop.py
+          synai check examples/demo.synai
+          synai check examples/sovereign_pipeline.synai

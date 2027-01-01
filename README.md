@@ -2,23 +2,12 @@
 
 [![CI](https://github.com/linces/SynAI/actions/workflows/ci.yml/badge.svg)](https://github.com/linces/SynAI/actions/workflows/ci.yml)
 
-DSL declarativa em Python para orquestracao de agentes e pipelines multi-LLM com fallback automatico, deteccao de ciclos no DAG, roteamento por squads e ponte clean-room de interoperabilidade com **Blood** e **OpenCode**.
+**English** | [Português (BR)](README.pt-BR.md)
 
-## O que mudou na `v1.8.0`
-- **Contrato de efeitos em runtime (`validate_manifest_effects`):** valida e bloqueia agentes que pecam efeitos acima do permitido (`llm`, `fs`, `network`, `clock`, `mcp`, `shell`).
-- **Stub de contrato Blood (`export_blood_contract_stub`):** gera um esqueleto clean-room `.blood` (`namespace`, `pub struct`, `needs { ... }`, `fails { ... }`) para interoperar projetos Blood com manifestos SynAI.
-- **Loop deterministico `check_and_repair_loop` + `parse_blood_check_output`:** transforma saida do `blood check` em diagnostico estruturado JSON para ciclos curtos de correcao com teto de tentativas.
-- **Exportador OpenCode (`export_opencode_skill_file`):** grava `.opencode/skills/synai/SKILL.md` e `opencode.jsonc` prontos no projeto.
-- **Badge oficial de CI** verde em Python `3.10`–`3.13`.
+Declarative Python DSL for multi-LLM orchestration, fallback routing, DAG cycle safety, least-privilege effect contracts, and clean-room interoperability with **Blood** and **OpenCode**.
 
-## O que mudou na `v1.7.0`
-- **Consolidacao `SynAIPremium` (triado e limpo):** `synai/weaver.py` agora detecta ciclos (`nx.simple_cycles`) e usa `node_link_data(G, edges="links")` (sem warning no NetworkX 3.x).
-- **Consolidacao `SuperAgente` (clean-room):** novo `synai/squad.py` com `AgentIdentity`, `MemoryBuffer` limitado (FIFO) e `SquadRegistry` com filtro `allowed_effects`.
-- **Ponte Blood / OpenCode (clean-room, zero copia):** novo `synai/bridges/blood_opencode.py` com manifesto portavel `synai-agent-manifest/v1` (import/export), snippet `opencode.jsonc`, gerador `SKILL.md` e wrapper seguro `run_blood_check()` (`shell=False`).
-- **`NvidiaDriver` reexportado** no pacote raiz (`from synai import NvidiaDriver`).
-- **Triagem de seguranca documentada:** veja [docs/PUBLIC_VS_PRIVATE_TRIAGE.md](docs/PUBLIC_VS_PRIVATE_TRIAGE.md).
+## Quickstart (Zero API Keys)
 
-## Inicio rapido (sem chave de API)
 ```bash
 pip install -e .
 python examples/blood_opencode_interop.py
@@ -26,32 +15,46 @@ synai check examples/demo.synai
 synai export-manifest examples/demo.synai --project demo
 synai validate-effects examples/demo.synai --allow llm
 synai export-blood-stub examples/demo.synai --project demo
-synai-mcp   # servidor MCP stdio local (zero dependencias extras)
-pytest -q tests/test_blood_contracts_v18.py
+synai-mcp
 ```
 
-## Provedores suportados (`9`)
-Anthropic, OpenAI, Google Gemini, xAI Grok, DeepSeek, OpenRouter, Groq, Ollama (local) e **NVIDIA NIM**.
+## Key Features (`v1.8.0`)
 
-| Profile | Uso principal |
+- **9 provider drivers with automatic fallback:** Anthropic, OpenAI, Google Gemini, xAI Grok, DeepSeek, OpenRouter, Groq, Ollama (local), and NVIDIA NIM (`NvidiaDriver` re-exported from `synai`).
+- **Semantic model profiles:** route by intent (`best-coder`, `best-reasoner`, `best-fast`, `best-free`, `best-rag`, `best-writer`, `best-local`, `auto`) instead of hardcoding model IDs.
+- **DAG cycle detection (`synai/weaver.py`):** rejects infinite loops via `nx.simple_cycles` and exports NetworkX 3.x-compatible `links`.
+- **Squads & bounded memory (`synai/squad.py`):** `AgentIdentity` with declared `needs`, FIFO `MemoryBuffer`, and `SquadRegistry` filtering by capability and `allowed_effects`.
+- **Blood & OpenCode clean-room bridge (`synai/bridges/blood_opencode.py`):**
+  - `export_agent_manifest` / `import_agent_manifest` (`synai-agent-manifest/v1`)
+  - `validate_manifest_effects` (least-privilege runtime guard across `llm`, `fs`, `network`, `clock`, `mcp`, `shell`)
+  - `export_blood_contract_stub` (clean-room `.blood` skeleton with `namespace`, `pub struct`, `needs { ... }`, `fails { BridgeError }`)
+  - `parse_blood_check_output` + `check_and_repair_loop` (structured compiler diagnostics + capped retry loop)
+  - `export_opencode_skill_file` (writes `.opencode/skills/synai/SKILL.md` and `opencode.jsonc`)
+  - `run_blood_check` (argument-list invocation, `shell=False`, graceful `blood_not_installed`)
+- **Zero-dependency MCP stdio server (`synai/mcp_server.py`):** JSON-RPC 2.0 server (`synai-mcp`) exposing 7 tools for terminal agents.
+
+## Model Profiles
+
+| Profile | Primary Use |
 | :--- | :--- |
-| `best-coder` | Geracao de codigo, revisao e refatoracao |
-| `best-reasoner` | Analise, planejamento e verificacao logica |
-| `best-fast` | Baixa latencia |
-| `best-free` | Prioriza modelos gratuitos |
-| `best-rag` | Contexto longo |
-| `best-writer` | Documentacao tecnica |
-| `best-local` | Execucao local via Ollama |
-| `auto` | Fallback em cadeia |
+| `best-coder` | Code generation, refactoring, debugging |
+| `best-reasoner` | Analysis, planning, verification |
+| `best-fast` | Low-latency tasks |
+| `best-free` | Free-tier-first routing |
+| `best-rag` | Long-context retrieval |
+| `best-writer` | Technical documentation |
+| `best-local` | Local offline execution (Ollama) |
+| `auto` | Full fallback cascade |
 
-## Exemplo minimo com efeitos explicitos (`needs`)
+## Minimal Python Example
+
 ```python
 from synai import (
     AgentIdentity,
     SquadRegistry,
     export_agent_manifest,
-    generate_opencode_config,
-    run_blood_check,
+    export_blood_contract_stub,
+    validate_manifest_effects,
 )
 
 reg = SquadRegistry()
@@ -66,16 +69,28 @@ reg.register(AgentIdentity(
 
 only_llm = reg.route_by_capability("review", allowed_effects=("llm",))
 print([m.identity.name for m in only_llm])
-print(generate_opencode_config())
-print(run_blood_check("."))
 ```
 
-## Documentacao
-- [docs/PUBLIC_VS_PRIVATE_TRIAGE.md](docs/PUBLIC_VS_PRIVATE_TRIAGE.md) — o que entrou no repo publico e o que ficou privado (com motivo).
-- [docs/BLOOD_OPENCODE_INTEROP.md](docs/BLOOD_OPENCODE_INTEROP.md) — comparativo honesto e cooperacao clean-room com Blood ([github.com/anomalyco/blood](https://github.com/anomalyco/blood)) e OpenCode ([opencode.ai](https://opencode.ai)).
-- [docs/AGENT_MANUAL.md](docs/AGENT_MANUAL.md) — guia rapido para agentes de IA.
-- [docs/AUTHORITY_POST_DRAFT_REGRA001.md](docs/AUTHORITY_POST_DRAFT_REGRA001.md) — rascunho tecnico auditado (sem autopromocao).
+## Documentation
 
-## Seguranca
-- Copie `.env.example` para `.env`; nunca commite chaves ou bancos locais.
-- A ponte `run_blood_check` usa exclusivamente lista de argumentos (`shell=False`) e falha de forma previsivel se `blood` nao estiver instalado.
+| Document | English (Primary) | Português (BR) |
+| :--- | :--- | :--- |
+| Agent Manual | [docs/AGENT_MANUAL.md](docs/AGENT_MANUAL.md) | [docs/AGENT_MANUAL.pt-BR.md](docs/AGENT_MANUAL.pt-BR.md) |
+| Blood & OpenCode Interop | [docs/BLOOD_OPENCODE_INTEROP.md](docs/BLOOD_OPENCODE_INTEROP.md) | [docs/BLOOD_OPENCODE_INTEROP.pt-BR.md](docs/BLOOD_OPENCODE_INTEROP.pt-BR.md) |
+| Public vs Private Triage | [docs/PUBLIC_VS_PRIVATE_TRIAGE.md](docs/PUBLIC_VS_PRIVATE_TRIAGE.md) | — |
+| Examples Guide | [examples/README.md](examples/README.md) | [examples/README.md](examples/README.md) |
+
+## Testing
+
+```bash
+pytest -q tests/test_gateway_v4_drivers.py
+pytest -q tests/test_v17_consolidation_and_bridge.py
+pytest -q tests/test_mcp_and_cli.py
+pytest -q tests/test_blood_contracts_v18.py
+```
+
+## Security
+
+- Copy `.env.example` to `.env`; never commit API keys or local databases.
+- Subprocess execution in `run_blood_check` always uses an argument list with `shell=False`.
+- Historical specs (`docs/spec-v1.2.md`, `spec-v1.3.md`, `spec-v1.6.md`) are preserved for reference only.

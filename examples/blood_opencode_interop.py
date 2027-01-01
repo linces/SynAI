@@ -1,7 +1,15 @@
 # -*- coding: utf-8 -*-
-"""Offline executable example: SquadRegistry + Blood/OpenCode interoperability bridge.
+"""Offline executable example for SynAI v1.8.0 (zero API keys, zero network calls).
 
-Runs with zero API keys and zero external network calls:
+Demonstrates:
+- SquadRegistry + bounded MemoryBuffer + allowed_effects filtering
+- Portable synai-agent-manifest/v1 export & round-trip import
+- Least-privilege effect validation (`validate_manifest_effects`)
+- Clean-room Blood contract stub generation (`export_blood_contract_stub`)
+- Closed-loop `check_and_repair_loop` with mocked diagnostics
+- OpenCode MCP config & SKILL.md preview
+
+Run:
     python examples/blood_opencode_interop.py
 """
 from __future__ import annotations
@@ -17,11 +25,14 @@ if str(ROOT) not in sys.path:
 from synai import (
     AgentIdentity,
     SquadRegistry,
+    check_and_repair_loop,
     export_agent_manifest,
+    export_blood_contract_stub,
     generate_agent_skill_md,
     generate_opencode_config,
     import_agent_manifest,
     run_blood_check,
+    validate_manifest_effects,
 )
 
 
@@ -87,23 +98,43 @@ def main() -> None:
     manifest = export_agent_manifest(sample_ast, project_name="SynAI_Blood_Flow")
     rebuilt_ast = import_agent_manifest(manifest)
 
-    print("=== SQUAD REGISTRY (safe llm-only agents) ===")
-    safe_agents = registry.route_by_capability("plan", allowed_effects=("llm",))
-    print([m.identity.name for m in safe_agents])
+    print("=== SQUAD REGISTRY (llm-only safe agents) ===")
+    print([m.identity.name for m in registry.route_by_capability("plan", allowed_effects=("llm",))])
 
-    print("\n=== PORTABLE MANIFEST (synai-agent-manifest/v1) ===")
-    print(json.dumps(manifest, indent=2, ensure_ascii=False))
+    print("\n=== EFFECT POLICY CHECK (llm-only vs llm+shell) ===")
+    print("llm-only:", validate_manifest_effects(manifest, allowed_effects=("llm",))["ok"])
+    print("llm+shell:", validate_manifest_effects(manifest, allowed_effects=("llm", "shell"))["ok"])
 
-    print("\n=== ROUND-TRIP IMPORT DECLARATIONS ===")
+    print("\n=== BLOOD CONTRACT STUB (.blood) ===")
+    print(export_blood_contract_stub(manifest))
+
+    print("=== CLOSED REPAIR LOOP (mocked fail -> fix -> pass) ===")
+    attempts = {"count": 0}
+
+    def fake_check(_path):
+        attempts["count"] += 1
+        if attempts["count"] == 1:
+            return {"ok": False, "returncode": 1, "stdout": "error: missing field", "stderr": ""}
+        return {"ok": True, "returncode": 0, "stdout": "check passed", "stderr": ""}
+
+    loop_res = check_and_repair_loop(
+        ROOT,
+        max_retries=2,
+        check_fn=fake_check,
+        fix_fn=lambda diag, n: print(f"  fix attempt {n} for {diag['error_count']} error(s)"),
+    )
+    print(json.dumps({"ok": loop_res["ok"], "attempts": loop_res["attempts"], "status": loop_res["status"]}))
+
+    print("\n=== ROUND-TRIP DECLARATIONS ===")
     print(len(rebuilt_ast["declarations"]), "declarations rebuilt")
 
-    print("\n=== OPENCODE CONFIG SNIPPET ===")
-    print(generate_opencode_config())
+    print("\n=== OPENCODE CONFIG SNIPPET (enabled=true) ===")
+    print(generate_opencode_config(enabled=True))
 
-    print("\n=== SKILL.MD PREVIEW (first 6 lines) ===")
-    print("\n".join(generate_agent_skill_md().splitlines()[:6]))
+    print("\n=== SKILL.MD PREVIEW (first 5 lines) ===")
+    print("\n".join(generate_agent_skill_md().splitlines()[:5]))
 
-    print("\n=== BLOOD CHECK (graceful if CLI absent) ===")
+    print("\n=== REAL BLOOD CHECK (graceful if CLI absent) ===")
     print(json.dumps(run_blood_check(ROOT), indent=2, ensure_ascii=False))
 
 
