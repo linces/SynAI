@@ -1,6 +1,7 @@
 # SynAI (`v1.10.0`)
 
 [![CI](https://github.com/linces/SynAI/actions/workflows/ci.yml/badge.svg)](https://github.com/linces/SynAI/actions/workflows/ci.yml)
+[![SynAI MCP server](https://glama.ai/mcp/servers/linces/SynAI/badge)](https://glama.ai/mcp/servers/linces/SynAI)
 
 [English](README.md) | **Português (BR)**
 
@@ -53,7 +54,7 @@ synai-mcp
 
 - **HOL Guard (firewall MCP de runtime, aceito em `main`):** [hashgraph-online/hol-guard#11351](https://github.com/hashgraph-online/hol-guard/pull/11351) adiciona `contributions/mcp-servers/mcp.synai.json` (`external`, `opt-in`, `direct-command: "synai-mcp"`) e o contrato `contracts/extensions/trust/command.mcp-synai.v1.json`. Política padrão: 6 tools puras/locais em `inherit`; `synai_blood_check` e `other` em `review`.
 - **Blood `0.0.30` & OpenCode:** geração clean-room de stubs `.blood` (validados no CI com `blood check` + `blood lint`) e exportação de `.opencode/skills/synai/SKILL.md` + `opencode.jsonc`.
-- **Diretório Glama MCP:** `synai-mcp` enviado para revisão em `glama.ai/mcp/servers` (aguardando aprovação e checagens de Dockerfile).
+- **Diretório Glama MCP:** [`linces/SynAI` (`synai-mcp`)](https://glama.ai/mcp/servers/linces/SynAI) está publicado no Glama, onde você pode inspecionar as tools, ver a nota de qualidade e testar online com o [MCP Inspector](https://glama.ai/mcp/inspector).
 
 ## Documentação
 
