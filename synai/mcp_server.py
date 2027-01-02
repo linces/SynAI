@@ -1,14 +1,17 @@
 # -*- coding: utf-8 -*-
-"""Minimal dependency-free MCP (Model Context Protocol) stdio server for SynAI.
+"""Stdlib JSON-RPC stdio MCP (Model Context Protocol) server for SynAI.
+
+The MCP transport itself uses Python stdlib only; the `synai` package installs
+runtime dependencies (lark, click, networkx, jsonschema, etc.) via setup.py.
 
 Implements JSON-RPC 2.0 over stdin/stdout (newline-delimited) exposing 7 tools:
-- synai_export_manifest (pure/in-memory)
-- synai_check_graph (pure/in-memory)
-- synai_route_profile (pure/in-memory)
+- synai_export_manifest (in-memory)
+- synai_check_graph (writes temporary files via tempfile.TemporaryDirectory())
+- synai_route_profile (in-memory)
 - synai_blood_check (subprocess: `blood check` / `blood test`, shell=False)
-- synai_generate_opencode_config (pure/in-memory)
-- synai_validate_effects (pure/in-memory)
-- synai_export_blood_stub (pure/in-memory)
+- synai_generate_opencode_config (in-memory)
+- synai_validate_effects (in-memory)
+- synai_export_blood_stub (in-memory)
 
 Usage:
     python -m synai.mcp_server

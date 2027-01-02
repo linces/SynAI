@@ -33,7 +33,7 @@ synai-mcp
   - `run_blood_check` (lista de argumentos, `shell=False`, fallback previsível `blood_not_installed`)
 - **Verificação real no CI com Blood `0.0.30` (`blood check` + `blood lint` estritos):** o GitHub Actions cria um pacote real via `blood new`, copia o stub `.blood` gerado (`@derive(Copy)` + guard ativo `BridgeError`) e valida ambos os comandos em todo push e tag.
 - **Gate automático de qualidade (`scripts/check_quality.py`):** varre todos os `.py`/`.md`/`.synai`/`.blood` contra segredos, emojis, `shell=True` e clichês de LLM.
-- **Servidor MCP stdio zero-dependência (`synai/mcp_server.py`):** servidor JSON-RPC 2.0 (`synai-mcp`) expondo 7 tools (6 puras/em memória + `synai_blood_check` em subprocesso com `shell=False`).
+- **Servidor MCP stdio (`synai/mcp_server.py`):** servidor JSON-RPC 2.0 (`synai-mcp`) com transporte em stdlib (o pacote `synai` instala dependências de runtime via `setup.py`). Expõe 7 tools: 5 em memória, `synai_check_graph` (grava arquivos temporários via `tempfile.TemporaryDirectory()`) e `synai_blood_check` (subprocesso com `shell=False`).
 - **Fronteira honesta em 3 camadas:** o SynAI valida estaticamente o DAG, os efeitos declarados e nós verificadores *antes* da execução; ele **não** faz sandbox nem atenuação de capacidade dentro de tools MCP externas em runtime. Use junto com um firewall de runtime (ex.: **HOL Guard**, `contributions/mcp-servers/mcp.synai.json`) ou isolamento de SO/container.
 
 ## Perfis de Modelo

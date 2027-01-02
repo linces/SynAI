@@ -24,7 +24,7 @@ Guia operacional para agentes de linha de comando (OpenCode, Blood agents ou scr
 | `synai validate-effects <arquivo> --allow llm,fs:read [--require-verifier-before fs:write,shell]` | Sai com código `1` se exceder `needs` ou faltar nó verificador | Não |
 | `synai export-blood-stub <arquivo> [--project] [-o]` | Gera stub clean-room `.blood` | Não |
 | `synai run <val.synx> [--real] [--policy free] [--api-key] [--xai-key] [--google-key]` | Executa workflow (ordem topológica, event loop único, mock por padrão) | Só com `--real` |
-| `synai-mcp` | Inicia servidor MCP stdio sem dependências extras | Não |
+| `synai-mcp` | Inicia servidor MCP stdio (transporte JSON-RPC stdlib; pacote `synai` instala deps via `setup.py`) | Não |
 
 ## 3. Servidor MCP Stdio (`synai-mcp`)
 
@@ -32,8 +32,8 @@ Execute `python -m synai.mcp_server` (ou `synai-mcp`) com JSON-RPC 2.0 delimitad
 
 | Tool | Entradas | Retorno |
 | :--- | :--- | :--- |
-| `synai_export_manifest` | `source`, `project_name?` | Manifesto `synai-agent-manifest/v1` |
-| `synai_check_graph` | `source` | `ok`, `nodes`, `edges`, `version`, `summary` |
+| `synai_export_manifest` | `source`, `project_name?` | Manifesto `synai-agent-manifest/v1` (em memória) |
+| `synai_check_graph` | `source` | `ok`, `nodes`, `edges`, `version`, `summary` (grava arquivos temporários via `TemporaryDirectory()`) |
 | `synai_route_profile` | `profile?` | Cadeia resolvida + perfis disponíveis |
 | `synai_blood_check` | `target_path`, `mode?` (`check`\|`test`) | Resultado estruturado (`shell=False`) |
 | `synai_generate_opencode_config` | nenhum | `opencode.jsonc` pronto (`enabled: true`) |
