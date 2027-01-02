@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.linces/synai",
+  "title": "SynAI",
+  "description": "Declarative Python DSL and stdio MCP server for multi-LLM orchestration and effect contracts.",
+  "repository": {
+    "url": "https://github.com/linces/SynAI",
+    "source": "github"
+  },
+  "version": "1.15.1",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "synai",
+      "version": "1.15.1",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

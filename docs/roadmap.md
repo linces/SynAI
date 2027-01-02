@@ -75,7 +75,7 @@ Based directly on the second deep code audit of `runtime.py`, `parse.py`, and `t
 ## Next / Planned (External / Approval-Gated)
 
 - Wait for maintainer review/merge on `punkpeye/awesome-mcp-servers` PR [#25997](https://github.com/punkpeye/awesome-mcp-servers/pull/25997) (checks green: `has-emoji`, `has-glama`, `valid-name`).
-- Publish `synai` on PyPI + register on the official **MCP Registry** (`registry.modelcontextprotocol.io`, replacing maintainer-only `modelcontextprotocol/servers`).
+- Publish `synai` on PyPI + register on the official **MCP Registry** (`registry.modelcontextprotocol.io`, replacing maintainer-only `modelcontextprotocol/servers`). Packaging, `server.json`, and OIDC workflow (`publish-pypi.yml`) are ready; pending one-time Trusted Publisher setup on `pypi.org` (see `docs/PUBLISHING.md`).
 - Submit YAML listing to `awesome-opencode/awesome-opencode` once `linces/SynAI` reaches its `25`-star requirement (`anomalyco/opencode` `packages/plugins` is official-only; `cline/cline` requires an approved issue first).
 - Optional PyPI publication (`pip install synai` + `pip install synai[providers]`) to simplify `pipx` / `uv` installs.
 - Claim/publish remaining HOL Guard Extension Studio Setup guide once Cloudflare WAF rule on `PATCH /api/guard/extensions/mcp.synai/profile` is cleared (`hashgraph-online/hol-guard` Discussion `#11371`).

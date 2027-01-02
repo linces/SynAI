@@ -1,3 +1,5 @@
+<!-- mcp-name: io.github.linces/synai -->
+
 # SynAI (`v1.15.1`)
 
 [![CI](https://github.com/linces/SynAI/actions/workflows/ci.yml/badge.svg)](https://github.com/linces/SynAI/actions/workflows/ci.yml)
