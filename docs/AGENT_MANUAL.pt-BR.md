@@ -36,7 +36,7 @@ Execute `python -m synai.mcp_server` (ou `synai-mcp`) com JSON-RPC 2.0 delimitad
 | `synai_check_graph` | `source` | `ok`, `nodes`, `edges`, `version`, `summary` (grava arquivos temporários via `TemporaryDirectory()`) |
 | `synai_route_profile` | `profile?` | Cadeia resolvida + perfis disponíveis |
 | `synai_blood_check` | `target_path`, `mode?` (`check`\|`test`) | Resultado estruturado (`shell=False`) |
-| `synai_generate_opencode_config` | nenhum | `opencode.jsonc` pronto (`enabled: true`) |
+| `synai_generate_opencode_config` | `schema_version` (`v2`/`v1`), `enabled` | `opencode.jsonc` pronto (padrão V2 `mcp.servers.synai`; legado V1 opcional) |
 | `synai_validate_effects` | `source`, `allowed_effects?`, `require_verifier_before?` | `ok`, `checked_agents`, `violations[]`, `verifier_violations[]` |
 | `synai_export_blood_stub` | `source`, `project_name?` | Esqueleto clean-room `.blood` |
 

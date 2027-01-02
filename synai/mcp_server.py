@@ -36,7 +36,7 @@ from .profiles import MODEL_PROFILES, resolve_model
 from .weave import build_synai
 from .weaver import weave_linker
 
-SERVER_INFO = {"name": "synai-mcp", "version": "1.15.0"}
+SERVER_INFO = {"name": "synai-mcp", "version": "1.15.1"}
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS: List[Dict[str, Any]] = [
@@ -92,8 +92,19 @@ TOOLS: List[Dict[str, Any]] = [
     },
     {
         "name": "synai_generate_opencode_config",
-        "description": "Return an opencode.jsonc snippet enabling the local SynAI MCP stdio server.",
-        "inputSchema": {"type": "object", "properties": {}},
+        "description": "Return an opencode.jsonc snippet for the local SynAI MCP stdio server (OpenCode V2 default, V1 optional).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "schema_version": {
+                    "type": "string",
+                    "enum": ["v2", "v1"],
+                    "default": "v2",
+                    "description": "OpenCode config schema version ('v2' uses mcp.servers.synai; 'v1' uses legacy mcp.synai.enabled).",
+                },
+                "enabled": {"type": "boolean", "default": True},
+            },
+        },
     },
     {
         "name": "synai_validate_effects",
@@ -180,7 +191,9 @@ def _call_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         )
 
     if name == "synai_generate_opencode_config":
-        return {"opencode_jsonc": generate_opencode_config(enabled=True)}
+        schema_ver = str(args.get("schema_version") or "v2")
+        enabled_flag = bool(args.get("enabled", True))
+        return {"opencode_jsonc": generate_opencode_config(enabled=enabled_flag, schema_version=schema_ver)}
 
     if name == "synai_validate_effects":
         ast = _load_ast_from_source(str(args.get("source") or ""))

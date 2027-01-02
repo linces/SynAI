@@ -60,7 +60,7 @@ def test_weaver_detects_cycles_and_exports_links(tmp_path):
     res = weave_linker(_sample_ast(cyclic=False), str(src))
     assert "2 nodes" in res
     linked = json.loads((tmp_path / "ok_linked.synx").read_text(encoding="utf-8"))
-    assert linked["metadata"]["version"] == "1.15.0"
+    assert linked["metadata"]["version"] == "1.15.1"
     assert "links" in linked["graph"]
     assert len(linked["graph"]["links"]) == 1
 
@@ -93,7 +93,12 @@ def test_blood_opencode_bridge_roundtrip_and_safe_runner(tmp_path):
     assert rebuilt["declarations"][0]["name"] == "DemoOrch"
 
     oc = json.loads(generate_opencode_config())
-    assert "mcp" in oc and "synai" in oc["mcp"]
+    assert "mcp" in oc and "servers" in oc["mcp"] and "synai" in oc["mcp"]["servers"]
+    assert "enabled" not in oc["mcp"]["servers"]["synai"]
+    oc_disabled = json.loads(generate_opencode_config(enabled=False))
+    assert oc_disabled["mcp"]["servers"]["synai"]["disabled"] is True
+    oc_v1 = json.loads(generate_opencode_config(schema_version="v1"))
+    assert oc_v1["mcp"]["synai"]["enabled"] is True
     assert "synai-orchestrator" in generate_agent_skill_md()
 
     captured = {}

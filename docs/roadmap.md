@@ -1,6 +1,6 @@
 # SynAI Roadmap
 
-**Last updated:** January 2027 (`v1.15.0`)
+**Last updated:** January 2027 (`v1.15.1`)
 
 ## Completed
 
@@ -69,10 +69,14 @@ Based directly on the second deep code audit of `runtime.py`, `parse.py`, and `t
 - Added optional `pricing_table` override on `SynRuntime`; explicitly zero-cost routes (`ollama`, `:free`, `openrouter/free`) return `0.0`, OpenRouter `usage.cost` takes precedence, and unknown models stay honestly `None`.
 - Added `tests/test_provider_usage_v115.py` to `.github/workflows/ci.yml` (11 offline test files).
 
+### v1.15.1 - OpenCode V2 MCP Config Schema Alignment (Completed 2027-01-02)
+- Updated `generate_opencode_config()`, `export_opencode_skill_file()`, and MCP tool `synai_generate_opencode_config` to emit OpenCode V2 format by default (`mcp.servers.synai`, `disabled: true` only when disabled) while retaining `schema_version="v1"` for legacy V1 configs.
+
 ## Next / Planned (External / Approval-Gated)
 
 - Wait for maintainer review/merge on `punkpeye/awesome-mcp-servers` PR [#25997](https://github.com/punkpeye/awesome-mcp-servers/pull/25997) (checks green: `has-emoji`, `has-glama`, `valid-name`).
-- Prepare integration/PR for `anomalyco/opencode` (`export_opencode_skill_file` and `opencode.jsonc` ready).
+- Publish `synai` on PyPI + register on the official **MCP Registry** (`registry.modelcontextprotocol.io`, replacing maintainer-only `modelcontextprotocol/servers`).
+- Submit YAML listing to `awesome-opencode/awesome-opencode` once `linces/SynAI` reaches its `25`-star requirement (`anomalyco/opencode` `packages/plugins` is official-only; `cline/cline` requires an approved issue first).
 - Optional PyPI publication (`pip install synai` + `pip install synai[providers]`) to simplify `pipx` / `uv` installs.
 - Claim/publish remaining HOL Guard Extension Studio Setup guide once Cloudflare WAF rule on `PATCH /api/guard/extensions/mcp.synai/profile` is cleared (`hashgraph-online/hol-guard` Discussion `#11371`).
 - Keep `.blood` stub idioms aligned with newer pre-alpha Blood compiler releases.

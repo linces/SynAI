@@ -170,9 +170,35 @@ def generate_opencode_config(
     synai_command: str = "synai-mcp",
     mcp_command: Optional[List[str]] = None,
     enabled: bool = True,
+    schema_version: str = "v2",
 ) -> str:
-    """Returns a minimal OpenCode (`opencode.jsonc`) snippet invoking the local SynAI MCP stdio server."""
+    """Returns a minimal OpenCode (`opencode.jsonc`) snippet invoking the local SynAI MCP stdio server.
+
+    Defaults to the OpenCode V2 schema (`mcp.servers.synai`, omitting `enabled`
+    and setting `disabled: true` only when disabled). Pass `schema_version="v1"`
+    for legacy OpenCode V1 configs.
+    """
+    ver = str(schema_version or "v2").strip().lower()
+    if ver not in ("v1", "v2"):
+        raise ValueError(f"Unsupported OpenCode schema_version '{schema_version}'. Expected 'v2' or 'v1'.")
     cmd = mcp_command or ["python", "-m", "synai.mcp_server"]
+    if ver == "v2":
+        server_entry: Dict[str, Any] = {
+            "type": "local",
+            "command": cmd,
+        }
+        if not enabled:
+            server_entry["disabled"] = True
+        mcp_block: Dict[str, Any] = {"servers": {"synai": server_entry}}
+    else:
+        mcp_block = {
+            "synai": {
+                "type": "local",
+                "command": cmd,
+                "enabled": bool(enabled),
+                "comment": f"Local stdio MCP server ({synai_command}).",
+            }
+        }
     payload = {
         "$schema": "https://opencode.ai/config.json",
         "agent": {
@@ -181,14 +207,7 @@ def generate_opencode_config(
                 "mode": "subagent",
             }
         },
-        "mcp": {
-            "synai": {
-                "type": "local",
-                "command": cmd,
-                "enabled": bool(enabled),
-                "comment": f"Local stdio MCP server ({synai_command}).",
-            }
-        },
+        "mcp": mcp_block,
     }
     return json.dumps(payload, indent=2, ensure_ascii=False)
 
@@ -694,6 +713,7 @@ def export_opencode_skill_file(
     *,
     project_name: str = "SynAI",
     enabled: bool = True,
+    schema_version: str = "v2",
 ) -> Dict[str, str]:
     """Writes `.opencode/skills/synai/SKILL.md` and `opencode.jsonc` into `target_dir`."""
     root = Path(target_dir)
@@ -701,5 +721,8 @@ def export_opencode_skill_file(
     cfg_path = root / "opencode.jsonc"
     skill_path.parent.mkdir(parents=True, exist_ok=True)
     skill_path.write_text(generate_agent_skill_md(project_name=project_name), encoding="utf-8")
-    cfg_path.write_text(generate_opencode_config(enabled=enabled), encoding="utf-8")
+    cfg_path.write_text(
+        generate_opencode_config(enabled=enabled, schema_version=schema_version),
+        encoding="utf-8",
+    )
     return {"skill_path": str(skill_path), "config_path": str(cfg_path)}

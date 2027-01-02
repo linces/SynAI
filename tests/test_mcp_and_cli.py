@@ -47,7 +47,7 @@ def _sample_ast_json() -> str:
 def test_mcp_initialize_list_and_calls():
     init = handle_rpc_request({"jsonrpc": "2.0", "id": 1, "method": "initialize"})
     assert init["result"]["serverInfo"]["name"] == "synai-mcp"
-    assert init["result"]["serverInfo"]["version"] == "1.15.0"
+    assert init["result"]["serverInfo"]["version"] == "1.15.1"
 
     notif = handle_rpc_request({"jsonrpc": "2.0", "method": "notifications/initialized"})
     assert notif is None
@@ -86,8 +86,19 @@ def test_mcp_initialize_list_and_calls():
         {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "synai_generate_opencode_config", "arguments": {}}}
     )
     oc_payload = json.loads(json.loads(oc_res["result"]["content"][0]["text"])["opencode_jsonc"])
-    assert oc_payload["mcp"]["synai"]["enabled"] is True
-    assert oc_payload["mcp"]["synai"]["command"] == ["python", "-m", "synai.mcp_server"]
+    assert oc_payload["mcp"]["servers"]["synai"]["command"] == ["python", "-m", "synai.mcp_server"]
+    assert "enabled" not in oc_payload["mcp"]["servers"]["synai"]
+
+    oc_v1_res = handle_rpc_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "tools/call",
+            "params": {"name": "synai_generate_opencode_config", "arguments": {"schema_version": "v1"}},
+        }
+    )
+    oc_v1_payload = json.loads(json.loads(oc_v1_res["result"]["content"][0]["text"])["opencode_jsonc"])
+    assert oc_v1_payload["mcp"]["synai"]["enabled"] is True
 
 
 def test_cli_check_and_export_manifest(tmp_path):

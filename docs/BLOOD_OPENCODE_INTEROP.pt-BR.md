@@ -25,7 +25,7 @@ Estudo baseado exclusivamente em fontes públicas oficiais. Zero código externo
 Como cada ferramenta cobre uma camada diferente, elas cooperam sem acoplamento rígido:
 
 1. **Camada UX / Editor (`OpenCode`):**
-   - `export_opencode_skill_file(target_dir)` grava `.opencode/skills/synai/SKILL.md` e `opencode.jsonc` (`enabled: true`, `["python", "-m", "synai.mcp_server"]`).
+   - `export_opencode_skill_file(target_dir)` grava `.opencode/skills/synai/SKILL.md` e `opencode.jsonc` (padrão OpenCode V2: `mcp.servers.synai`, `["python", "-m", "synai.mcp_server"]`; use `schema_version="v1"` para V1 legado, ou rode `opencode mcp add synai -- synai-mcp`).
 2. **Camada de Orquestração & Política (`SynAI`):**
    - Declara capacidades, perfis semânticos e efeitos explícitos `needs` (`llm`, `fs`, `fs:read`, `fs:write`, `network`, `clock`, `mcp`, `shell`).
    - Aplica menor privilégio estático e gate verificador opt-in via `validate_manifest_effects(manifest, allowed_effects, require_verifier_before)`.

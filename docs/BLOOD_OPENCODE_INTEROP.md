@@ -25,7 +25,7 @@ This study relies exclusively on public official sources. Zero external code is 
 Because each tool owns a distinct layer, they cooperate cleanly with zero hard coupling:
 
 1. **UX / Editor Layer (`OpenCode`):**
-   - `export_opencode_skill_file(target_dir)` writes `.opencode/skills/synai/SKILL.md` and `opencode.jsonc` (`enabled: true`, `["python", "-m", "synai.mcp_server"]`).
+   - `export_opencode_skill_file(target_dir)` writes `.opencode/skills/synai/SKILL.md` and `opencode.jsonc` (OpenCode V2 default: `mcp.servers.synai`, `["python", "-m", "synai.mcp_server"]`; pass `schema_version="v1"` for legacy V1 configs, or run `opencode mcp add synai -- synai-mcp`).
 2. **Orchestration & Policy Layer (`SynAI`):**
    - Declares agent capabilities, semantic model profiles, and explicit `needs` (`llm`, `fs`, `fs:read`, `fs:write`, `network`, `clock`, `mcp`, `shell`).
    - Enforces static least privilege and opt-in verifier DAG gates via `validate_manifest_effects(manifest, allowed_effects, require_verifier_before)`.

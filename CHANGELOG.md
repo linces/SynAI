@@ -2,6 +2,11 @@
 
 All notable changes to SynAI are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [1.15.1] - 2027-01-02
+
+### Fixed
+- **OpenCode V2 MCP config schema (`synai/bridges/blood_opencode.py`, `synai/mcp_server.py`):** `generate_opencode_config()` and `export_opencode_skill_file()` now default to the OpenCode V2 schema (`mcp.servers.synai`, omitting `enabled` and setting `disabled: true` only when disabled) while keeping explicit `schema_version="v1"` compatibility for legacy V1 configs.
+
 ## [1.15.0] - 2027-01-02
 
 ### Added
