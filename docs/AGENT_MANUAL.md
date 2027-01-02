@@ -75,4 +75,4 @@ safe = reg.route_by_capability("review", allowed_effects=("llm",))
 - `TOOL` agents never infer the `"llm"` effect automatically; declare only what they need.
 - Run `python scripts/check_quality.py` before opening a PR.
 - Use `MemoryBuffer(max_items=50)` to prevent unbounded prompt growth.
-- **Static vs runtime boundary:** `synai_validate_effects` checks declared `needs` before execution and does not sandbox external MCP tools at runtime. Pair `synai-mcp` with a runtime tool firewall (such as HOL Guard) or OS/container sandboxing for untrusted tools.
+- **Static vs runtime boundary:** `synai_validate_effects` checks declared `needs` before execution and does not sandbox external MCP tools at runtime. Pair `synai-mcp` with a runtime tool firewall (such as **HOL Guard**, merged in [hashgraph-online/hol-guard#11351](https://github.com/hashgraph-online/hol-guard/pull/11351)) or OS/container sandboxing for untrusted tools.

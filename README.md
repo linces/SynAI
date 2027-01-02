@@ -74,6 +74,12 @@ only_llm = reg.route_by_capability("review", allowed_effects=("llm",))
 print([m.identity.name for m in only_llm])
 ```
 
+## Integrations
+
+- **HOL Guard (runtime MCP firewall, merged):** [hashgraph-online/hol-guard#11351](https://github.com/hashgraph-online/hol-guard/pull/11351) adds `contributions/mcp-servers/mcp.synai.json` (`external`, `opt-in`, `direct-command: "synai-mcp"`) and trust binding `contracts/extensions/trust/command.mcp-synai.v1.json`. Policy defaults: 6 pure/local tools on `inherit`; `synai_blood_check` and `other` on `review`.
+- **Blood `0.0.30` & OpenCode:** clean-room `.blood` contract stub generation (verified in CI via `blood check` + `blood lint`) and `.opencode/skills/synai/SKILL.md` + `opencode.jsonc` export.
+- **Glama MCP directory:** `synai-mcp` submitted for review on `glama.ai/mcp/servers` (pending approval and Dockerfile checks).
+
 ## Documentation
 
 | Document | English (Primary) | Português (BR) |

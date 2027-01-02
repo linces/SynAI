@@ -31,7 +31,7 @@ Because each tool owns a distinct layer, they cooperate cleanly with zero hard c
    - Enforces static least privilege and opt-in verifier DAG gates via `validate_manifest_effects(manifest, allowed_effects, require_verifier_before)`.
    - Exchanges pipelines via portable JSON (`synai-agent-manifest/v1`).
    - Emits clean-room `.blood` interface skeletons via `export_blood_contract_stub(manifest)`.
-   - **Explicit boundary (confused-deputy note):** SynAI checks static declarations before execution and does not attenuate or sandbox external MCP servers at runtime. Runtime enforcement belongs in an adjacent tool firewall (such as HOL Guard, Apache-2.0) or OS/container sandbox.
+   - **Explicit boundary (confused-deputy note):** SynAI checks static declarations before execution and does not attenuate or sandbox external MCP servers at runtime. Runtime enforcement belongs in an adjacent tool firewall (such as **HOL Guard**, Apache-2.0, merged in [hashgraph-online/hol-guard#11351](https://github.com/hashgraph-online/hol-guard/pull/11351) via `contributions/mcp-servers/mcp.synai.json`) or OS/container sandbox.
 3. **Deterministic Verification Layer (`Blood CLI`):**
    - `run_blood_check(path, mode="check"|"test")` invokes `blood` with an argument list (`shell=False`) and gracefully returns `blood_not_installed` if absent.
    - `parse_blood_check_output()` + `check_and_repair_loop()` feed structured compiler errors into a capped retry loop.

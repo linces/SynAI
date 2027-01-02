@@ -22,7 +22,7 @@ You should receive an initial acknowledgment within 7 days.
 
 ## Scope & Honest Security Boundaries
 
-To set accurate expectations for integrators and runtime firewalls (such as HOL Guard):
+To set accurate expectations for integrators and runtime firewalls (such as **HOL Guard**, merged in [hashgraph-online/hol-guard#11351](https://github.com/hashgraph-online/hol-guard/pull/11351)):
 
 - **MCP stdio server (`synai-mcp`):** the JSON-RPC 2.0 transport uses Python stdlib only; the `synai` package installs runtime dependencies via `setup.py` / `pyproject.toml`.
 - **Tool surface (`7` tools):**

@@ -31,7 +31,7 @@ Como cada ferramenta cobre uma camada diferente, elas cooperam sem acoplamento r
    - Aplica menor privilégio estático e gate verificador opt-in via `validate_manifest_effects(manifest, allowed_effects, require_verifier_before)`.
    - Troca pipelines em JSON portável (`synai-agent-manifest/v1`).
    - Emite esqueletos `.blood` clean-room via `export_blood_contract_stub(manifest)`.
-   - **Fronteira explícita (nota de *confused deputy*):** o SynAI valida declarações estáticas antes da execução e não faz atenuação/sandbox de servidores MCP externos em runtime. O controle em runtime pertence a um firewall de tool calls adjacente (como o HOL Guard, Apache-2.0) ou sandbox de SO/container.
+   - **Fronteira explícita (nota de *confused deputy*):** o SynAI valida declarações estáticas antes da execução e não faz atenuação/sandbox de servidores MCP externos em runtime. O controle em runtime pertence a um firewall de tool calls adjacente (como o **HOL Guard**, Apache-2.0, integrado em [hashgraph-online/hol-guard#11351](https://github.com/hashgraph-online/hol-guard/pull/11351) via `contributions/mcp-servers/mcp.synai.json`) ou sandbox de SO/container.
 3. **Camada de Verificação Determinística (`Blood CLI`):**
    - `run_blood_check(path, mode="check"|"test")` chama `blood` via lista de argumentos (`shell=False`) e retorna `blood_not_installed` de forma previsível se ausente.
    - `parse_blood_check_output()` + `check_and_repair_loop()` alimentam um loop limitado de correção com erros estruturados.
