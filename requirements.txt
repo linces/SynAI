@@ -1,6 +1,6 @@
 lark==1.1.9
 click==8.1.7
-networkx==3.2.1
+networkx==3.4.2
 jsonschema==4.21.1
 pytest==7.4.3
 anthropic==0.67.0
