@@ -1,6 +1,6 @@
 # SynAI Roadmap
 
-**Last updated:** January 2027 (`v1.14.0`)
+**Last updated:** January 2027 (`v1.15.0`)
 
 ## Completed
 
@@ -59,9 +59,20 @@ Based directly on the second deep code audit of `runtime.py`, `parse.py`, and `t
 - **Unified governance & real cost hook:** `call_model()` and `_call_profile()` share `_invoke_provider_attempt()`, supporting optional `ProviderResponse` (`input_tokens`, `output_tokens`, `cost_usd`) feeding `ExecutionCircuitBreaker.record_actual_cost()` and `TraceRecorder`.
 - **DSL & tracing fixes:** fixed `async: true` boolean bug in `parse.py`, added `timeout: ms/s/m` grammar support, implemented safe declarative edge `transform`/`filter`, added `threading.Lock()` to `TraceRecorder`, and added `tests/test_runtime_v114.py` to `.github/workflows/ci.yml` (10 test files).
 
+### v1.14.1 - Lean Core Packaging Fix (Completed 2027-01-02)
+- Made `AsyncOpenAI` lazy-imported inside `DeepSeekDriver._get_client()` and `GrokDriver._get_client()`, fixing `synai-mcp` and `Dockerfile` startup without `[providers]` extras (Glama build `01a2d65f-5ec7-70e7-986e-2c7f446bda21` passed in `13.2s` with `7/7` tools).
+
+### v1.15.0 - Normalized ProviderResponse Across All 9 Drivers & Real Cost Accounting (Completed 2027-01-02)
+- Added `synai/providers/usage.py` (`DEFAULT_MODEL_PRICING_USD_PER_1M`, `estimate_cost_usd`, `build_provider_response`, and OpenAI/Anthropic/Google/Ollama usage extractors).
+- Added backward-compatible `generate_response() -> ProviderResponse` to all 9 drivers while preserving `generate() -> str`.
+- Wired `SynRuntime._invoke_provider_attempt()` to call `generate_response()` when available, feeding actual/estimated USD cost, tokens, and `call_id` into `ExecutionCircuitBreaker.record_actual_cost()`, `TraceRecorder`, and `routing_success` events.
+- Added optional `pricing_table` override on `SynRuntime`; explicitly zero-cost routes (`ollama`, `:free`, `openrouter/free`) return `0.0`, OpenRouter `usage.cost` takes precedence, and unknown models stay honestly `None`.
+- Added `tests/test_provider_usage_v115.py` to `.github/workflows/ci.yml` (11 offline test files).
+
 ## Next / Planned (External / Approval-Gated)
 
-- Submit 1-line directory listing PR to `punkpeye/awesome-mcp-servers` (Glama backlink requirement already met).
+- Wait for maintainer review/merge on `punkpeye/awesome-mcp-servers` PR [#25997](https://github.com/punkpeye/awesome-mcp-servers/pull/25997) (checks green: `has-emoji`, `has-glama`, `valid-name`).
+- Prepare integration/PR for `anomalyco/opencode` (`export_opencode_skill_file` and `opencode.jsonc` ready).
 - Optional PyPI publication (`pip install synai` + `pip install synai[providers]`) to simplify `pipx` / `uv` installs.
 - Claim/publish remaining HOL Guard Extension Studio Setup guide once Cloudflare WAF rule on `PATCH /api/guard/extensions/mcp.synai/profile` is cleared (`hashgraph-online/hol-guard` Discussion `#11371`).
 - Keep `.blood` stub idioms aligned with newer pre-alpha Blood compiler releases.

@@ -5,7 +5,11 @@ Suporta: Llama 3.3, Mixtral, Gemma2, entre outros.
 Env: GROQ_API_KEY
 """
 import os
+import time
 from typing import Optional
+
+from ..interfaces import ProviderResponse
+from .usage import build_provider_response, extract_openai_usage
 
 
 class GroqDriver:
@@ -42,17 +46,18 @@ class GroqDriver:
                 )
         return self._client
 
-    async def generate(
+    async def generate_response(
         self,
         prompt: str,
         model: str = DEFAULT_MODEL,
         max_tokens: int = 1024,
         temperature: float = 0.7,
         **kwargs,
-    ) -> str:
-        """Gera resposta via Groq Cloud com failover em modelo indisponivel ou bloqueado."""
+    ) -> ProviderResponse:
+        """Gera resposta normalizada via Groq Cloud com failover de modelo."""
         client = self._get_client()
         candidates = [model] + [m for m in self.MODELS if m != model]
+        t0 = time.perf_counter()
         for idx, cand in enumerate(candidates):
             try:
                 resp = await client.chat.completions.create(
@@ -61,7 +66,20 @@ class GroqDriver:
                     max_tokens=max_tokens,
                     temperature=temperature,
                 )
-                return resp.choices[0].message.content or ""
+                dur_ms = (time.perf_counter() - t0) * 1000.0
+                content = resp.choices[0].message.content or ""
+                in_tok, out_tok, api_cost, call_id = extract_openai_usage(resp)
+                eff_model = str(getattr(resp, "model", None) or cand)
+                return build_provider_response(
+                    content=content,
+                    provider=self.provider_name,
+                    model=eff_model,
+                    duration_ms=dur_ms,
+                    input_tokens=in_tok,
+                    output_tokens=out_tok,
+                    cost_usd=api_cost,
+                    call_id=call_id,
+                )
             except Exception as exc:
                 lower = str(exc).lower()
                 is_model_dead = any(
@@ -78,7 +96,30 @@ class GroqDriver:
                 if is_model_dead and idx < len(candidates) - 1:
                     continue
                 raise
-        return ""
+        return build_provider_response(
+            content="",
+            provider=self.provider_name,
+            model=model,
+            duration_ms=(time.perf_counter() - t0) * 1000.0,
+        )
+
+    async def generate(
+        self,
+        prompt: str,
+        model: str = DEFAULT_MODEL,
+        max_tokens: int = 1024,
+        temperature: float = 0.7,
+        **kwargs,
+    ) -> str:
+        """Gera resposta via Groq Cloud com failover em modelo indisponivel ou bloqueado."""
+        res = await self.generate_response(
+            prompt=prompt,
+            model=model,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            **kwargs,
+        )
+        return res.content
 
     async def get_embedding(self, text: str) -> Optional[list[float]]:
         """Groq não possui API de embeddings."""

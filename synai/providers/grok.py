@@ -5,7 +5,11 @@ Driver dedicado para manter o registry explícito e não poluir o driver OpenAI.
 Env: XAI_API_KEY
 """
 import os
+import time
 from typing import Any, Optional
+
+from ..interfaces import ProviderResponse
+from .usage import build_provider_response, extract_openai_usage
 
 
 class GrokDriver:
@@ -43,6 +47,39 @@ class GrokDriver:
             )
         return self._client
 
+    async def generate_response(
+        self,
+        prompt: str,
+        model: str = DEFAULT_MODEL,
+        max_tokens: int = 1024,
+        temperature: float = 0.7,
+        **kwargs,
+    ) -> ProviderResponse:
+        """Gera resposta normalizada via xAI Grok."""
+        client = self._get_client()
+        t0 = time.perf_counter()
+        resp = await client.chat.completions.create(
+            model=model,
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=max_tokens,
+            temperature=temperature,
+            **kwargs,
+        )
+        dur_ms = (time.perf_counter() - t0) * 1000.0
+        content = resp.choices[0].message.content or ""
+        in_tok, out_tok, api_cost, call_id = extract_openai_usage(resp)
+        eff_model = str(getattr(resp, "model", None) or model)
+        return build_provider_response(
+            content=content,
+            provider=self.provider_name,
+            model=eff_model,
+            duration_ms=dur_ms,
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            cost_usd=api_cost,
+            call_id=call_id,
+        )
+
     async def generate(
         self,
         prompt: str,
@@ -52,15 +89,14 @@ class GrokDriver:
         **kwargs,
     ) -> str:
         """Gera resposta via xAI Grok."""
-        client = self._get_client()
-        resp = await client.chat.completions.create(
+        res = await self.generate_response(
+            prompt=prompt,
             model=model,
-            messages=[{"role": "user", "content": prompt}],
             max_tokens=max_tokens,
             temperature=temperature,
             **kwargs,
         )
-        return resp.choices[0].message.content or ""
+        return res.content
 
     async def get_embedding(self, text: str) -> Optional[list[float]]:
         """xAI não possui API pública de embeddings."""

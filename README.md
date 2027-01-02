@@ -1,4 +1,4 @@
-# SynAI (`v1.14.0`)
+# SynAI (`v1.15.0`)
 
 [![CI](https://github.com/linces/SynAI/actions/workflows/ci.yml/badge.svg)](https://github.com/linces/SynAI/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/linces/SynAI)](https://github.com/linces/SynAI/releases/latest)
@@ -23,7 +23,7 @@ synai export-blood-stub examples/demo.synai --project demo
 synai-mcp
 ```
 
-## Key Features (`v1.14.0`)
+## Key Features (`v1.15.0`)
 
 - **9 provider drivers & 2026/2027 model catalog:** Anthropic, OpenAI (`gpt-4.1`, `o3-mini`, `o4-mini`, `gpt-5`), Google Gemini, xAI Grok (`grok-4`), DeepSeek (`deepseek-v4`, `deepseek-v4-pro`, `deepseek-reasoner`), OpenRouter (`qwen4-max`, `qwen-3.8`, `qwen3-coder`, `glm-5.4`, `glm-5.3`, `kimi-k2`, `llama-4-maverick`, `llama-4-scout`, `mistral-medium-3`), Groq, Ollama (local), and NVIDIA NIM (`NvidiaDriver`). Cost-smart defaults route `best-coder`/`best-reasoner` through DeepSeek V4 Pro -> GLM 5.4 -> Qwen 4 Max before opt-in proprietary keys.
 - **Semantic model profiles:** route by intent (`best-coder`, `best-reasoner`, `best-fast`, `best-free`, `best-rag`, `best-writer`, `best-local`, `auto`) instead of hardcoding model IDs.

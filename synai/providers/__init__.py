@@ -25,6 +25,7 @@ from .grok import GrokDriver
 from .google import GoogleDriver
 from .openai import OpenAIDriver
 from .anthropic import AnthropicDriver
+from .usage import DEFAULT_MODEL_PRICING_USD_PER_1M, estimate_cost_usd
 
 __all__ = [
     "DeepSeekDriver",
@@ -36,4 +37,6 @@ __all__ = [
     "GoogleDriver",
     "OpenAIDriver",
     "AnthropicDriver",
+    "DEFAULT_MODEL_PRICING_USD_PER_1M",
+    "estimate_cost_usd",
 ]

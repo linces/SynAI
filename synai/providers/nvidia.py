@@ -5,8 +5,12 @@ Inclui failover intra-provedor automatico (410/404/project block) e extracao lim
 Env: NVIDIA_API_KEY
 """
 import os
+import time
 from typing import Optional
 import httpx
+
+from ..interfaces import ProviderResponse
+from .usage import build_provider_response, extract_openai_usage
 
 
 class NvidiaDriver:
@@ -45,17 +49,18 @@ class NvidiaDriver:
             and ("model_permission_blocked" in lower or "blocked at the project level" in lower)
         )
 
-    async def generate(
+    async def generate_response(
         self,
         prompt: str,
         model: str = DEFAULT_MODEL,
         max_tokens: int = 1024,
         temperature: float = 0.3,
         **kwargs,
-    ) -> str:
-        """Gera resposta via NVIDIA NIM com failover intra-provedor e anti-vazamento CoT."""
+    ) -> ProviderResponse:
+        """Gera resposta normalizada via NVIDIA NIM com failover intra-provedor e anti-vazamento CoT."""
         candidates = [model] + [m for m in self.MODELS if m != model]
         last_error: Optional[Exception] = None
+        t0 = time.perf_counter()
 
         async with httpx.AsyncClient(timeout=22.0) as client:
             for idx, cand in enumerate(candidates):
@@ -86,9 +91,39 @@ class NvidiaDriver:
                         last_error = RuntimeError(f"NVIDIA empty content for {cand}")
                         continue
                     raise RuntimeError("NVIDIA empty completion content")
-                return content
+                dur_ms = (time.perf_counter() - t0) * 1000.0
+                in_tok, out_tok, api_cost, call_id = extract_openai_usage(data)
+                eff_model = str(data.get("model") or cand)
+                return build_provider_response(
+                    content=content,
+                    provider=self.provider_name,
+                    model=eff_model,
+                    duration_ms=dur_ms,
+                    input_tokens=in_tok,
+                    output_tokens=out_tok,
+                    cost_usd=api_cost,
+                    call_id=call_id,
+                )
 
         raise last_error or RuntimeError("NVIDIA driver exhausted candidates")
+
+    async def generate(
+        self,
+        prompt: str,
+        model: str = DEFAULT_MODEL,
+        max_tokens: int = 1024,
+        temperature: float = 0.3,
+        **kwargs,
+    ) -> str:
+        """Gera resposta via NVIDIA NIM com failover intra-provedor e anti-vazamento CoT."""
+        res = await self.generate_response(
+            prompt=prompt,
+            model=model,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            **kwargs,
+        )
+        return res.content
 
     async def get_embedding(self, text: str) -> Optional[list[float]]:
         """Nao exposto diretamente neste driver de chat."""

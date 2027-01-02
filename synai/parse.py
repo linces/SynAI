@@ -289,4 +289,4 @@ def parse_synai(code: str) -> dict:
     except UnexpectedInput as e:
         raise ValueError(f"Erro de parsing na linha {e.line}, coluna {e.column}: {e.get_context(code)}")
     except Exception as e:
-        raise ValueError(f"Parse error: {e}")
+        raise ValueError(f"Parse error: {e}")

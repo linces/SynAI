@@ -5,8 +5,12 @@ Zero custo, zero dependência de rede, zero censura.
 Env: OLLAMA_BASE_URL (default: http://localhost:11434)
 """
 import os
+import time
 import httpx
 from typing import Optional
+
+from ..interfaces import ProviderResponse
+from .usage import build_provider_response, extract_ollama_usage
 
 
 class OllamaDriver:
@@ -29,15 +33,15 @@ class OllamaDriver:
         A conectividade real só é verificada na primeira chamada."""
         return bool(self.base_url)
 
-    async def generate(
+    async def generate_response(
         self,
         prompt: str,
         model: Optional[str] = None,
         max_tokens: int = 1024,
         temperature: float = 0.7,
         **kwargs,
-    ) -> str:
-        """Gera resposta via Ollama local (API /api/generate)."""
+    ) -> ProviderResponse:
+        """Gera resposta normalizada via Ollama local (custo explicito 0.0)."""
         target_model = model or self.default_model
         payload = {
             "model": target_model,
@@ -48,10 +52,40 @@ class OllamaDriver:
                 "temperature": temperature,
             },
         }
+        t0 = time.perf_counter()
         async with httpx.AsyncClient(timeout=180.0) as client:
             resp = await client.post(f"{self.base_url}/api/generate", json=payload)
             resp.raise_for_status()
-            return resp.json().get("response", "")
+            data = resp.json()
+            dur_ms = (time.perf_counter() - t0) * 1000.0
+            in_tok, out_tok = extract_ollama_usage(data)
+            return build_provider_response(
+                content=data.get("response", ""),
+                provider=self.provider_name,
+                model=str(data.get("model") or target_model),
+                duration_ms=dur_ms,
+                input_tokens=in_tok,
+                output_tokens=out_tok,
+                cost_usd=0.0,
+            )
+
+    async def generate(
+        self,
+        prompt: str,
+        model: Optional[str] = None,
+        max_tokens: int = 1024,
+        temperature: float = 0.7,
+        **kwargs,
+    ) -> str:
+        """Gera resposta via Ollama local (API /api/generate)."""
+        res = await self.generate_response(
+            prompt=prompt,
+            model=model,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            **kwargs,
+        )
+        return res.content
 
     async def get_embedding(self, text: str, model: Optional[str] = None) -> Optional[list[float]]:
         """Gera embedding via Ollama (requer modelo de embedding instalado)."""

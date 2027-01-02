@@ -47,7 +47,7 @@ def _sample_ast_json() -> str:
 def test_mcp_initialize_list_and_calls():
     init = handle_rpc_request({"jsonrpc": "2.0", "id": 1, "method": "initialize"})
     assert init["result"]["serverInfo"]["name"] == "synai-mcp"
-    assert init["result"]["serverInfo"]["version"] == "1.14.1"
+    assert init["result"]["serverInfo"]["version"] == "1.15.0"
 
     notif = handle_rpc_request({"jsonrpc": "2.0", "method": "notifications/initialized"})
     assert notif is None

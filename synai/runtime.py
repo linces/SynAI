@@ -16,6 +16,7 @@ from .interfaces import (
 )
 from .profiles import is_profile, resolve_model, get_profile_models, MODEL_PROFILES
 from .router import RouterEngine, ZERO_COST_POLICIES, FREE_BLOCKED_PROVIDERS
+from .providers.usage import estimate_cost_usd
 from .trace import TraceRecorder
 
 load_dotenv()
@@ -127,6 +128,7 @@ class SynRuntime:
         max_concurrency: int = 4,
         default_timeout: Optional[float] = None,
         default_retries: int = 0,
+        pricing_table: Optional[Dict[str, Tuple[float, float]]] = None,
     ):
         self.real = real
         self.policy = RouterEngine.validate_policy(policy) or "balanced"
@@ -143,6 +145,7 @@ class SynRuntime:
         self.max_concurrency = max(1, int(max_concurrency))
         self.default_timeout = _parse_timeout_seconds(default_timeout)
         self.default_retries = max(0, int(default_retries))
+        self.pricing_table = pricing_table
         self.provider_health: Dict[str, Dict[str, Any]] = {}
 
         print(f"[SynAI] Politica de roteamento: '{self.policy}' - {RouterEngine.describe_policy(self.policy)}")
@@ -349,7 +352,10 @@ class SynRuntime:
 
         t0 = time.perf_counter()
         try:
-            raw_result = await driver.generate(prompt=prompt, model=api_slug, max_tokens=max_tokens)
+            if hasattr(driver, "generate_response"):
+                raw_result = await driver.generate_response(prompt=prompt, model=api_slug, max_tokens=max_tokens)
+            else:
+                raw_result = await driver.generate(prompt=prompt, model=api_slug, max_tokens=max_tokens)
             measured_ms = round((time.perf_counter() - t0) * 1000.0, 3)
 
             if isinstance(raw_result, ProviderResponse):
@@ -357,9 +363,17 @@ class SynRuntime:
                 lat_ms = float(raw_result.duration_ms) if raw_result.duration_ms is not None else measured_ms
                 in_tok = raw_result.input_tokens
                 out_tok = raw_result.output_tokens
-                cost_usd = raw_result.cost_usd
                 eff_provider = raw_result.provider or alias
                 eff_model = raw_result.model or api_slug
+                cost_usd = raw_result.cost_usd
+                if cost_usd is None:
+                    cost_usd = estimate_cost_usd(
+                        provider=eff_provider,
+                        model=eff_model,
+                        input_tokens=in_tok,
+                        output_tokens=out_tok,
+                        pricing_table=self.pricing_table,
+                    )
                 call_id = raw_result.call_id
             else:
                 content = str(raw_result)

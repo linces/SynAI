@@ -2,6 +2,17 @@
 
 All notable changes to SynAI are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [1.15.0] - 2027-01-02
+
+### Added
+- **Normalized usage & cost module (`synai/providers/usage.py`):** added `DEFAULT_MODEL_PRICING_USD_PER_1M` reference rates, `estimate_cost_usd()`, `build_provider_response()`, and usage extractors for OpenAI-compatible payloads/SDK objects, Anthropic, Google Gemini, and Ollama.
+- **`generate_response() -> ProviderResponse` on all 9 drivers:** implemented across OpenAI, Anthropic, Google Gemini, DeepSeek, Grok, Groq, NVIDIA NIM, Ollama, and OpenRouter while keeping `generate() -> str` 100% backward-compatible.
+- **Optional `pricing_table` override on `SynRuntime`:** unknown models stay honestly `cost_usd=None`; `ollama`, `:free`, and `openrouter/free` report `0.0`; OpenRouter explicit `usage.cost` overrides estimates.
+- **Offline test suite `tests/test_provider_usage_v115.py`:** added to `.github/workflows/ci.yml` (11 offline test files across Python 3.10 to 3.13).
+
+### Changed
+- **`SynRuntime._invoke_provider_attempt()`:** prefers `driver.generate_response()` over `driver.generate()`, feeding real/estimated token counts, `call_id`, and `cost_usd` directly into `ExecutionCircuitBreaker.record_actual_cost()`, `TraceRecorder`, and `routing_success` events.
+
 ## [1.14.1] - 2027-01-02
 
 ### Fixed

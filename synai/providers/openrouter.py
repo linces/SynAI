@@ -9,8 +9,12 @@ FreeTier: modelos com sufixo ':free' não consomem crédito (rate-limitados).
 Env: OPENROUTER_API_KEY
 """
 import os
+import time
 import httpx
 from typing import Optional
+
+from ..interfaces import ProviderResponse
+from .usage import build_provider_response, extract_openai_usage
 
 
 class OpenRouterDriver:
@@ -82,16 +86,15 @@ class OpenRouterDriver:
             "Content-Type": "application/json",
         }
 
-    async def generate(
+    async def generate_response(
         self,
         prompt: str,
         model: str = DEFAULT_MODEL,
         max_tokens: int = 1024,
         temperature: float = 0.7,
         **kwargs,
-    ) -> str:
-        """Gera resposta via OpenRouter (qualquer modelo disponível no gateway)."""
-        # Se prefer_free e o modelo não tem :free, tenta versao free primeiro
+    ) -> ProviderResponse:
+        """Gera resposta normalizada via OpenRouter (tokens, custo real/estimado e latencia)."""
         resolved_model = model
         effective_max_tokens = int(max_tokens)
         if self.prefer_free:
@@ -107,6 +110,7 @@ class OpenRouterDriver:
             "max_tokens": effective_max_tokens,
             "temperature": temperature,
         }
+        t0 = time.perf_counter()
         async with httpx.AsyncClient(timeout=20.0) as client:
             resp = await client.post(
                 f"{self.BASE_URL}/chat/completions",
@@ -127,14 +131,45 @@ class OpenRouterDriver:
                 except Exception:
                     error_msg = resp.text
                 raise RuntimeError(f"OpenRouter HTTP {resp.status_code}: {error_msg}")
-            
+
             data = resp.json()
+            dur_ms = (time.perf_counter() - t0) * 1000.0
 
             # Tratar erros retornados no corpo (OpenRouter usa HTTP 200 com erro no JSON)
             if "error" in data:
                 raise RuntimeError(f"OpenRouter error: {data['error']}")
 
-            return data["choices"][0]["message"]["content"] or ""
+            content = data["choices"][0]["message"]["content"] or ""
+            in_tok, out_tok, api_cost, call_id = extract_openai_usage(data)
+            eff_model = str(data.get("model") or resolved_model)
+            return build_provider_response(
+                content=content,
+                provider=self.provider_name,
+                model=eff_model,
+                duration_ms=dur_ms,
+                input_tokens=in_tok,
+                output_tokens=out_tok,
+                cost_usd=api_cost,
+                call_id=call_id,
+            )
+
+    async def generate(
+        self,
+        prompt: str,
+        model: str = DEFAULT_MODEL,
+        max_tokens: int = 1024,
+        temperature: float = 0.7,
+        **kwargs,
+    ) -> str:
+        """Gera resposta via OpenRouter (qualquer modelo disponível no gateway)."""
+        res = await self.generate_response(
+            prompt=prompt,
+            model=model,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            **kwargs,
+        )
+        return res.content
 
     async def get_embedding(self, text: str) -> Optional[list[float]]:
         """OpenRouter não expõe API de embeddings diretamente."""
