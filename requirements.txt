@@ -4,7 +4,7 @@ networkx==3.2.1
 jsonschema==4.21.1
 pytest==7.4.3
 anthropic==0.67.0
-python-dotenv==1.0.0
+python-dotenv==1.2.5
 openai>=1.0.0
 httpx>=0.25.0
 google-generativeai
