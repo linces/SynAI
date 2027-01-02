@@ -7,7 +7,13 @@ import json
 import networkx as nx
 from dotenv import load_dotenv
 from .circuit_breaker import CircuitBreakerTripped, ExecutionCircuitBreaker
-from .interfaces import LLMProvider
+from .interfaces import (
+    AllProvidersFailedError,
+    LLMProvider,
+    ProviderResponse,
+    ToolExecutionError,
+    ToolNotRegisteredError,
+)
 from .profiles import is_profile, resolve_model, get_profile_models, MODEL_PROFILES
 from .router import RouterEngine, ZERO_COST_POLICIES, FREE_BLOCKED_PROVIDERS
 from .trace import TraceRecorder
@@ -44,7 +50,7 @@ def _infer_provider(model: str) -> Optional[str]:
 
 
 def _parse_timeout_seconds(raw: Any) -> Optional[float]:
-    """Parses numeric or duration-string timeouts (e.g. 60, '45s', '500ms')."""
+    """Parses numeric or duration-string timeouts (e.g. 60, '45s', '500ms', '2m')."""
     if raw is None or raw == "":
         return None
     if isinstance(raw, (int, float)):
@@ -63,6 +69,43 @@ def _parse_timeout_seconds(raw: Any) -> Optional[float]:
     if unit == "m":
         return amount * 60.0
     return amount
+
+
+def _apply_edge_transform(value: str, transform_name: str) -> str:
+    """Applies safe declarative edge transforms (trim, lower, upper, lines, json)."""
+    name = str(transform_name or "").strip().lower()
+    if not name:
+        return value
+    if name in ("trim", "strip"):
+        return value.strip()
+    if name == "lower":
+        return value.lower()
+    if name == "upper":
+        return value.upper()
+    if name == "lines":
+        lines = [ln.strip() for ln in value.splitlines() if ln.strip()]
+        return json.dumps(lines, ensure_ascii=False)
+    if name == "json":
+        parsed = json.loads(value)
+        return json.dumps(parsed, ensure_ascii=False, sort_keys=True)
+    raise ValueError(f"Unsupported edge transform: '{transform_name}'.")
+
+
+def _apply_edge_filter(value: str, filter_expr: str) -> bool:
+    """Evaluates safe declarative edge filters (non_empty, contains:..., not_contains:..., regex:...)."""
+    expr = str(filter_expr or "").strip()
+    if not expr:
+        return True
+    low = expr.lower()
+    if low == "non_empty":
+        return bool(value.strip())
+    if low.startswith("contains:"):
+        return expr[9:] in value
+    if low.startswith("not_contains:"):
+        return expr[13:] not in value
+    if low.startswith("regex:"):
+        return bool(re.search(expr[6:], value))
+    raise ValueError(f"Unsupported edge filter: '{filter_expr}'.")
 
 
 class SynRuntime:
@@ -260,8 +303,10 @@ class SynRuntime:
         verdict: str,
         effect_checked: str = "",
         latency_ms: float = 0.0,
-        tokens: int = 0,
-        cost_usd: float = 0.0,
+        tokens: Optional[int] = None,
+        input_tokens: Optional[int] = None,
+        output_tokens: Optional[int] = None,
+        cost_usd: Optional[float] = None,
         payload: Optional[str] = None,
         metadata: Optional[Dict[str, Any]] = None,
     ) -> None:
@@ -274,10 +319,113 @@ class SynRuntime:
             effect_checked=effect_checked,
             latency_ms=latency_ms,
             tokens=tokens,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
             cost_usd=cost_usd,
             payload=payload,
             metadata=metadata,
         )
+
+    async def _invoke_provider_attempt(
+        self,
+        *,
+        alias: str,
+        driver: LLMProvider,
+        model_label: str,
+        api_slug: str,
+        prompt: str,
+        max_tokens: int,
+        routing_kind: str,
+        friendly_name: Optional[str] = None,
+    ) -> str:
+        """Single unified governance path for both call_model() and _call_profile()."""
+        if self.circuit_breaker is not None:
+            self.circuit_breaker.check_and_reserve(node_id=f"{alias}:{api_slug}", estimated_cost_usd=0.0)
+
+        try_payload: Dict[str, Any] = {"model": model_label, "provider": alias, "slug": api_slug, "type": routing_kind}
+        if friendly_name:
+            try_payload["friendly_name"] = friendly_name
+        self._dispatch_event("routing_try", try_payload)
+
+        t0 = time.perf_counter()
+        try:
+            raw_result = await driver.generate(prompt=prompt, model=api_slug, max_tokens=max_tokens)
+            measured_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+
+            if isinstance(raw_result, ProviderResponse):
+                content = str(raw_result.content)
+                lat_ms = float(raw_result.duration_ms) if raw_result.duration_ms is not None else measured_ms
+                in_tok = raw_result.input_tokens
+                out_tok = raw_result.output_tokens
+                cost_usd = raw_result.cost_usd
+                eff_provider = raw_result.provider or alias
+                eff_model = raw_result.model or api_slug
+                call_id = raw_result.call_id
+            else:
+                content = str(raw_result)
+                lat_ms = measured_ms
+                in_tok = None
+                out_tok = None
+                cost_usd = None
+                eff_provider = alias
+                eff_model = api_slug
+                call_id = ""
+
+            if cost_usd is not None and self.circuit_breaker is not None:
+                self.circuit_breaker.record_actual_cost(cost_usd)
+
+            self._record_provider_outcome(alias, ok=True, latency_ms=lat_ms)
+            self._record_trace(
+                node_id=f"{eff_provider}:{eff_model}",
+                event="llm_call",
+                verdict="allow",
+                effect_checked="llm",
+                latency_ms=lat_ms,
+                input_tokens=in_tok,
+                output_tokens=out_tok,
+                cost_usd=cost_usd,
+                payload=content,
+                metadata={"provider": eff_provider, "model": eff_model, "routing_kind": routing_kind, "call_id": call_id},
+            )
+            ok_payload: Dict[str, Any] = {
+                "model": model_label,
+                "provider": eff_provider,
+                "slug": eff_model,
+                "latency_ms": lat_ms,
+                "cost_usd": cost_usd,
+                "input_tokens": in_tok,
+                "output_tokens": out_tok,
+                "response": content[:150] + "..." if len(content) > 150 else content,
+            }
+            if friendly_name:
+                ok_payload["friendly_name"] = friendly_name
+            self._dispatch_event("routing_success", ok_payload)
+            return content
+        except CircuitBreakerTripped:
+            raise
+        except Exception as exc:
+            lat_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+            err_txt = f"{type(exc).__name__}: {exc}"
+            self._record_provider_outcome(alias, ok=False, latency_ms=lat_ms, error=err_txt)
+            self._record_trace(
+                node_id=f"{alias}:{api_slug}",
+                event="llm_call",
+                verdict="fail",
+                effect_checked="llm",
+                latency_ms=lat_ms,
+                payload=err_txt,
+                metadata={"provider": alias, "model": api_slug, "routing_kind": routing_kind},
+            )
+            fail_payload: Dict[str, Any] = {
+                "model": model_label,
+                "provider": alias,
+                "latency_ms": lat_ms,
+                "error": err_txt,
+            }
+            if friendly_name:
+                fail_payload["friendly_name"] = friendly_name
+            self._dispatch_event("routing_fail", fail_payload)
+            raise
 
     def _build_execution_plan(
         self,
@@ -347,6 +495,7 @@ class SynRuntime:
         results: List[Dict[str, Any]] = []
         failed_nodes: Dict[str, str] = {}
         skipped_nodes: List[str] = []
+        node_states: Dict[str, str] = {nid: "pending" for nid in graph.nodes}
         sem = asyncio.Semaphore(self.max_concurrency)
         wf_start = time.perf_counter()
 
@@ -355,19 +504,25 @@ class SynRuntime:
             agent_cfg = self._get_agent_config(orch, agent_id)
             if not agent_cfg:
                 msg = f"Agent '{agent_id}' not found in orchestrator '{orch_name}'."
+                node_states[agent_id] = "skipped"
+                skipped_nodes.append(agent_id)
                 self._record_trace(node_id=agent_id, event="node_skip", verdict="skipped", metadata={"reason": msg})
                 return {"agent": agent_id, "intent": stmt.get("name") if stmt else None, "wave": wave_idx, "status": "skipped", "attempts": 0, "duration_ms": 0.0, "output": None, "error": msg}
 
             if not stmt:
+                node_states[agent_id] = "skipped"
+                skipped_nodes.append(agent_id)
                 return {"agent": agent_id, "intent": None, "wave": wave_idx, "status": "skipped", "attempts": 0, "duration_ms": 0.0, "output": None, "error": None}
 
-            # Skip nodes whose upstream dependencies failed when fail_fast is False
+            # Propagate failed, skipped, or cancelled state across the full DAG (A -> B -> C).
             preds = list(graph.predecessors(agent_id))
-            bad_preds = [p for p in preds if p in failed_nodes]
+            bad_preds = [p for p in preds if node_states.get(p) in ("failed", "skipped", "cancelled")]
             if bad_preds:
+                node_states[agent_id] = "skipped"
                 skipped_nodes.append(agent_id)
-                self._record_trace(node_id=agent_id, event="node_skip", verdict="skipped", metadata={"failed_predecessors": bad_preds})
-                return {"agent": agent_id, "intent": stmt["name"], "wave": wave_idx, "status": "skipped", "attempts": 0, "duration_ms": 0.0, "output": None, "error": f"Upstream failed: {', '.join(bad_preds)}"}
+                reason = f"Upstream unavailable ({', '.join(f'{p}={node_states.get(p)}' for p in bad_preds)})"
+                self._record_trace(node_id=agent_id, event="node_skip", verdict="skipped", metadata={"upstream": bad_preds, "reason": reason})
+                return {"agent": agent_id, "intent": stmt["name"], "wave": wave_idx, "status": "skipped", "attempts": 0, "duration_ms": 0.0, "output": None, "error": reason}
 
             # Resolve input from DSL literal, named flow ref, or upstream connected outputs
             dsl_input = stmt.get('input', 'N/A')
@@ -384,6 +539,25 @@ class SynRuntime:
                 input_data = dsl_input
 
             opts = node_opts.get(agent_id, {})
+            input_str = str(input_data)
+
+            # Apply declarative edge filter/transform before invoking the node.
+            try:
+                if opts.get("filter") and not _apply_edge_filter(input_str, str(opts["filter"])):
+                    node_states[agent_id] = "skipped"
+                    skipped_nodes.append(agent_id)
+                    reason = f"Edge filter did not match: {opts['filter']}"
+                    self._record_trace(node_id=agent_id, event="node_filter_skip", verdict="skipped", metadata={"filter": opts["filter"]})
+                    return {"agent": agent_id, "intent": stmt["name"], "wave": wave_idx, "status": "skipped", "attempts": 0, "duration_ms": 0.0, "output": None, "error": reason}
+                if opts.get("transform"):
+                    input_str = _apply_edge_transform(input_str, str(opts["transform"]))
+            except Exception as opt_exc:
+                err_txt = f"{type(opt_exc).__name__}: {opt_exc}"
+                node_states[agent_id] = "failed"
+                failed_nodes[agent_id] = err_txt
+                self._record_trace(node_id=agent_id, event="node_fail", verdict="fail", payload=err_txt)
+                return {"agent": agent_id, "intent": stmt["name"], "wave": wave_idx, "status": "failed", "attempts": 0, "duration_ms": 0.0, "output": None, "error": err_txt}
+
             timeout_s = _parse_timeout_seconds(opts.get("timeout"))
             if timeout_s is None:
                 timeout_s = self.default_timeout
@@ -397,6 +571,7 @@ class SynRuntime:
             t0 = time.perf_counter()
             last_error = ""
             attempts = 0
+            node_states[agent_id] = "running"
             async with sem:
                 for attempt in range(max_retries + 1):
                     attempts = attempt + 1
@@ -404,14 +579,15 @@ class SynRuntime:
                         if self.circuit_breaker is not None:
                             self.circuit_breaker.check_and_reserve(node_id=agent_id, estimated_cost_usd=0.0)
                         if mock and ag_type == "LLM" and not self.llm_providers:
-                            coro = asyncio.sleep(0, result=f"mock_result_{stmt['name']}({input_data})")
+                            coro = asyncio.sleep(0, result=f"mock_result_{stmt['name']}({input_str})")
                         else:
-                            coro = self._dispatch_to_adapter(agent_cfg, stmt, str(input_data))
+                            coro = self._dispatch_to_adapter(agent_cfg, stmt, input_str)
                         if timeout_s is not None:
                             output = await asyncio.wait_for(coro, timeout=timeout_s)
                         else:
                             output = await coro
                         dur_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+                        node_states[agent_id] = "completed"
                         data_flow[f"{agent_id}_output"] = output
                         if stmt.get("output"):
                             data_flow[stmt["output"]] = output
@@ -437,8 +613,11 @@ class SynRuntime:
                             "output": output,
                             "error": None,
                         }
-                    except CircuitBreakerTripped as cb_exc:
-                        last_error = str(cb_exc)
+                    except asyncio.CancelledError:
+                        node_states[agent_id] = "cancelled"
+                        raise
+                    except (CircuitBreakerTripped, ToolNotRegisteredError) as fatal_exc:
+                        last_error = f"{type(fatal_exc).__name__}: {fatal_exc}"
                         break
                     except asyncio.TimeoutError:
                         last_error = f"TimeoutError: exceeded {timeout_s}s"
@@ -449,6 +628,7 @@ class SynRuntime:
                         await asyncio.sleep(backoff_s)
 
             dur_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+            node_states[agent_id] = "failed"
             failed_nodes[agent_id] = last_error
             self._record_trace(
                 node_id=agent_id,
@@ -477,13 +657,14 @@ class SynRuntime:
             wave_results = await asyncio.gather(*(_execute_node(nid, wave_idx) for nid in wave_nodes))
             results.extend(wave_results)
             if fail_fast and any(r["status"] == "failed" for r in wave_results):
-                for pending_wave in waves[wave_idx + 1:]:
+                for p_idx, pending_wave in enumerate(waves[wave_idx + 1:], start=wave_idx + 1):
                     for pending_id in pending_wave:
+                        node_states[pending_id] = "skipped"
                         skipped_nodes.append(pending_id)
                         results.append({
                             "intent": intents_by_agent[pending_id]["name"] if pending_id in intents_by_agent else None,
                             "agent": pending_id,
-                            "wave": wave_idx + 1,
+                            "wave": p_idx,
                             "status": "skipped",
                             "attempts": 0,
                             "duration_ms": 0.0,
@@ -499,6 +680,7 @@ class SynRuntime:
             "orchestrator": orch_name,
             "workflow": wf_name,
             "waves": waves,
+            "node_states": node_states,
             "duration_ms": total_ms,
             "results": results,
             "failed_nodes": failed_nodes,
@@ -539,28 +721,24 @@ class SynRuntime:
     # ADAPTER: TOOL
     # ─────────────────────────────────────────────────────────────────────────
     async def _tool_adapter(self, config: Dict[str, Any], intent: Dict[str, Any], input_data: str) -> str:
-        """Adapter para execução de ferramentas Python registradas."""
+        """Executes registered Python tools cleanly with typed errors and non-blocking sync execution."""
         res_func = config.get('properties', {}).get('function', intent['name'])
         tool_name = str(res_func).replace('"', '')
 
-        print(f"️  Tool: {tool_name}({input_data[:60]}...)")
-
         if tool_name not in self.tools:
-            msg = f"Aviso: Ferramenta '{tool_name}' não registrada no runtime."
-            print(f"️  [SynAI] {msg}")
-            return msg
+            raise ToolNotRegisteredError(f"Tool '{tool_name}' is not registered in runtime.")
 
         try:
             func = self.tools[tool_name]
             if asyncio.iscoroutinefunction(func):
                 result = await func(input_data)
             else:
-                result = func(input_data)
+                result = await asyncio.to_thread(func, input_data)
             return str(result)
-        except Exception as e:
-            msg = f"Erro na ferramenta '{tool_name}': {e}"
-            print(f" [SynAI] {msg}")
-            return msg
+        except ToolNotRegisteredError:
+            raise
+        except Exception as exc:
+            raise ToolExecutionError(f"Tool '{tool_name}' failed: {type(exc).__name__}: {exc}") from exc
 
     # ─────────────────────────────────────────────────────────────────────────
     # ADAPTER: LLM
@@ -650,6 +828,7 @@ class SynRuntime:
         # Montar lista de candidatos via RouterEngine (respeita a policy ativa + saude)
         candidates = self._prioritize_by_health(self._build_candidate_chain(preferred_provider, inferred))
 
+        attempted_providers: List[str] = []
         for alias in candidates:
             driver = self.llm_providers.get(alias)
             if not driver or (hasattr(driver, 'is_available') and not driver.is_available()):
@@ -658,67 +837,31 @@ class SynRuntime:
                     "provider": alias,
                     "reason": "Driver not registered" if not driver else "Missing API key"
                 })
-                if driver:
-                     print(f"   [SKIP] '{alias}' sem API key - pulando.")
                 continue
 
-            call_t0 = time.perf_counter()
+            attempted_providers.append(alias)
             try:
-                self._dispatch_event("routing_try", {
-                    "model": model,
-                    "provider": alias,
-                    "slug": real_model
-                })
-                print(f"   >> Tentando '{alias}' (slug: '{real_model}')...")
-                result = await driver.generate(prompt=prompt, model=real_model, max_tokens=max_tokens)
-                lat_ms = round((time.perf_counter() - call_t0) * 1000.0, 3)
-                self._record_provider_outcome(alias, ok=True, latency_ms=lat_ms)
-                self._record_trace(
-                    node_id=f"{alias}:{real_model}",
-                    event="llm_call",
-                    verdict="allow",
-                    effect_checked="llm",
-                    latency_ms=lat_ms,
-                    payload=result,
-                    metadata={"provider": alias, "model": real_model},
+                return await self._invoke_provider_attempt(
+                    alias=alias,
+                    driver=driver,
+                    model_label=model,
+                    api_slug=real_model,
+                    prompt=prompt,
+                    max_tokens=max_tokens,
+                    routing_kind="single",
                 )
-                self._dispatch_event("routing_success", {
-                    "model": model,
-                    "provider": alias,
-                    "latency_ms": lat_ms,
-                    "response": result[:150] + "..." if len(result) > 150 else result
-                })
-                print(f"   OK Resposta via '{alias}'.")
-                return result
+            except CircuitBreakerTripped:
+                raise
             except Exception as e:
-                lat_ms = round((time.perf_counter() - call_t0) * 1000.0, 3)
-                err_txt = f"{type(e).__name__}: {e}"
-                self._record_provider_outcome(alias, ok=False, latency_ms=lat_ms, error=err_txt)
-                self._record_trace(
-                    node_id=f"{alias}:{real_model}",
-                    event="llm_call",
-                    verdict="fail",
-                    effect_checked="llm",
-                    latency_ms=lat_ms,
-                    payload=err_txt,
-                    metadata={"provider": alias, "model": real_model},
-                )
-                self._dispatch_event("routing_fail", {
-                    "model": model,
-                    "provider": alias,
-                    "latency_ms": lat_ms,
-                    "error": err_txt
-                })
-                print(f"   FAIL '{alias}' falhou: {err_txt}. Proximo...")
+                print(f"   FAIL '{alias}' falhou: {type(e).__name__}: {e}. Proximo...")
 
-        # Todos os providers falharam
-        self._dispatch_event("routing_failed_all", {"model": model})
-        if not self.real:
+        self._dispatch_event("routing_failed_all", {"model": model, "attempted": attempted_providers})
+        if not self.real and not attempted_providers:
             return f"MOCK_RESPONSE({model}): {prompt[:40]}..."
-        return f"All providers failed for model '{model}'."
+        raise AllProvidersFailedError(f"All providers failed for model '{model}' (attempted: {attempted_providers}).")
 
     # ─────────────────────────────────────────────────────────────────────────
-    # CALL PROFILE — Roteamento por Perfil Semântico
+    # CALL PROFILE — Roteamento por Perfil Semântico (mesma governança)
     # ─────────────────────────────────────────────────────────────────────────
     async def _call_profile(
         self,
@@ -726,19 +869,8 @@ class SynRuntime:
         prompt: str,
         max_tokens: int = 1024,
     ) -> str:
-        """
-        Itera pelos modelos de um perfil (ex: 'best-coder') em ordem de prioridade,
-        tentando cada um até obter resposta bem-sucedida.
-
-        Para cada modelo da lista:
-            1. Resolve o nome amigável → (provider_alias, api_slug) via MODEL_REGISTRY
-            2. Se não estiver no registry, trata como slug direto e infere o provider
-            3. Verifica se o driver está disponível (API key configurada)
-            4. Tenta gerar; em falha, avança para o próximo
-        """
+        """Executes semantic profiles through the exact same governance path as call_model()."""
         model_list = get_profile_models(profile)
-        print(f"[SynAI][PROFILE] '{profile}' -> {len(model_list)} modelos candidatos (policy='{self.policy}')")
-
         self._dispatch_event("routing_start", {
             "model": profile,
             "type": "profile",
@@ -746,15 +878,14 @@ class SynRuntime:
             "prompt": prompt[:150] + "..." if len(prompt) > 150 else prompt
         })
 
+        resolved_pairs: List[Tuple[str, str, str]] = []
         for friendly_name in model_list:
-            # Resolver: nome amigavel ou slug direto
             registry_entry = resolve_model(friendly_name)
             if registry_entry:
                 provider_alias, api_slug = registry_entry
             else:
                 api_slug = friendly_name
                 provider_alias = _infer_provider(friendly_name)
-
             if not provider_alias:
                 self._dispatch_event("routing_skip", {
                     "model": profile,
@@ -762,10 +893,7 @@ class SynRuntime:
                     "provider": "unknown",
                     "reason": "No provider inferred"
                 })
-                print(f"   [PROFILE] '{friendly_name}' sem provider inferido — pulando.")
                 continue
-
-            # ── Option B: policy FREE sempre prevalece ──────────────────────
             if not self._is_allowed_by_policy(provider_alias):
                 self._dispatch_event("routing_skip", {
                     "model": profile,
@@ -773,9 +901,16 @@ class SynRuntime:
                     "provider": provider_alias,
                     "reason": f"Blocked by policy '{self.policy}'"
                 })
-                print(f"   [PROFILE][POLICY:{self.policy}] '{friendly_name}' ({provider_alias}) bloqueado — pulando.")
                 continue
+            resolved_pairs.append((friendly_name, provider_alias, api_slug))
 
+        # Reorder candidates by provider health while preserving intra-provider priority.
+        healthy_pairs = [p for p in resolved_pairs if self.provider_health.get(p[1], {}).get("consecutive_failures", 0) < 3]
+        degraded_pairs = [p for p in resolved_pairs if self.provider_health.get(p[1], {}).get("consecutive_failures", 0) >= 3]
+        ordered_pairs = healthy_pairs + degraded_pairs
+
+        attempted_models: List[str] = []
+        for friendly_name, provider_alias, api_slug in ordered_pairs:
             driver = self.llm_providers.get(provider_alias)
             if not driver:
                 self._dispatch_event("routing_skip", {
@@ -784,9 +919,7 @@ class SynRuntime:
                     "provider": provider_alias,
                     "reason": "Driver not registered"
                 })
-                print(f"   [PROFILE] Provider '{provider_alias}' nao registrado — pulando '{friendly_name}'.")
                 continue
-
             if hasattr(driver, 'is_available') and not driver.is_available():
                 self._dispatch_event("routing_skip", {
                     "model": profile,
@@ -794,40 +927,29 @@ class SynRuntime:
                     "provider": provider_alias,
                     "reason": "Missing API key"
                 })
-                print(f"   [PROFILE] '{provider_alias}' sem API key — pulando '{friendly_name}'.")
                 continue
 
+            attempted_models.append(f"{provider_alias}:{api_slug}")
             try:
-                self._dispatch_event("routing_try", {
-                    "model": profile,
-                    "friendly_name": friendly_name,
-                    "provider": provider_alias,
-                    "slug": api_slug
-                })
-                print(f"   [PROFILE] Tentando '{friendly_name}' via '{provider_alias}' (slug: {api_slug})...")
-                result = await driver.generate(prompt=prompt, model=api_slug, max_tokens=max_tokens)
-                self._dispatch_event("routing_success", {
-                    "model": profile,
-                    "friendly_name": friendly_name,
-                    "provider": provider_alias,
-                    "response": result[:150] + "..." if len(result) > 150 else result
-                })
-                print(f"   [PROFILE] OK via '{friendly_name}' ({provider_alias}).")
-                return result
+                return await self._invoke_provider_attempt(
+                    alias=provider_alias,
+                    driver=driver,
+                    model_label=profile,
+                    api_slug=api_slug,
+                    prompt=prompt,
+                    max_tokens=max_tokens,
+                    routing_kind="profile",
+                    friendly_name=friendly_name,
+                )
+            except CircuitBreakerTripped:
+                raise
             except Exception as e:
-                self._dispatch_event("routing_fail", {
-                    "model": profile,
-                    "friendly_name": friendly_name,
-                    "provider": provider_alias,
-                    "error": f"{type(e).__name__}: {e}"
-                })
                 print(f"   [PROFILE] '{friendly_name}' falhou: {type(e).__name__}: {e}. Proximo...")
 
-        # Todos os modelos do perfil falharam
-        self._dispatch_event("routing_failed_all", {"model": profile})
-        if not self.real:
+        self._dispatch_event("routing_failed_all", {"model": profile, "attempted": attempted_models})
+        if not self.real and not attempted_models:
             return f"MOCK_PROFILE({profile}): {prompt[:40]}..."
-        return f"All models in profile '{profile}' failed."
+        raise AllProvidersFailedError(f"All models in profile '{profile}' failed (attempted: {attempted_models}).")
 
     # ─────────────────────────────────────────────────────────────────────────
     # EMBEDDINGS — RAG Support

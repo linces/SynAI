@@ -2,6 +2,22 @@
 
 All notable changes to SynAI are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [1.14.0] - 2027-01-02
+
+### Fixed
+- **Typed tool errors (`synai/interfaces.py`, `synai/runtime.py`):** `_tool_adapter()` now raises `ToolNotRegisteredError` (fatal, no wasted retries) and `ToolExecutionError` (retryable) instead of returning warning/error strings as valid outputs.
+- **Typed LLM exhaustion error:** `call_model()` and `_call_profile()` now raise `AllProvidersFailedError` when every attempted candidate fails instead of returning error text as a completed response.
+- **Transitive DAG state propagation:** `execute_workflow()` now maintains explicit `node_states` (`pending`, `running`, `completed`, `failed`, `skipped`, `cancelled`); `A(fail) -> B(skipped) -> C(skipped)` propagates cleanly even with `--continue-on-error`.
+- **Non-blocking sync tools:** `_tool_adapter()` runs synchronous Python functions via `asyncio.to_thread()` so `asyncio.wait_for()` timeouts fire promptly without blocking the event loop.
+- **Unified governance for `_call_profile()` & `call_model()`:** both paths now route through `_invoke_provider_attempt()`, sharing `provider_health`, `ExecutionCircuitBreaker`, `TraceRecorder`, and real cost tracking.
+- **DSL `async: true` bug & duration timeouts (`synai/parse.py`):** fixed `async_opt` returning `False` when `BOOL` was already `True`, and extended `timeout_opt` to accept `ms`, `s`, and `m` durations (e.g. `timeout: 500ms`, `timeout: 2m`).
+- **Thread-safe tracing (`synai/trace.py`):** added `threading.Lock()` around JSONL appends and explicit `store_payload=False` privacy default (`tokens`, `input_tokens`, `output_tokens`, `cost_usd=None` when unmeasured).
+
+### Added
+- **`ProviderResponse` contract (`synai/interfaces.py`):** optional structured driver response (`content`, `provider`, `model`, `input_tokens`, `output_tokens`, `cost_usd`, `duration_ms`, `call_id`) feeding `ExecutionCircuitBreaker.record_actual_cost()` and `TraceRecorder` (plain `str` remains backward-compatible).
+- **Safe declarative edge `transform` / `filter` (`synai/runtime.py`):** `transform` supports `trim`/`strip`, `lower`, `upper`, `lines`, `json`; `filter` supports `non_empty`, `contains:`, `not_contains:`, `regex:` (unknown values fail loudly).
+- **Offline test suite `tests/test_runtime_v114.py`:** added to `.github/workflows/ci.yml` (all 10 offline test files now run on Python 3.10 to 3.13).
+
 ## [1.13.0] - 2027-01-02
 
 ### Added

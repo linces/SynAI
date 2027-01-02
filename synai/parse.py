@@ -33,7 +33,7 @@ from_agent: ID
 to_agent: ID
 connect_opt: async_opt | timeout_opt | transform_opt | retry_opt | filter_opt
 async_opt: "async:" BOOL  # Changed to BOOL for "true" | "false"
-timeout_opt: "timeout:" INT "s"
+timeout_opt: "timeout:" DURATION
 transform_opt: "transform:" STRING
 retry_opt: "retry:" INT
 filter_opt: "filter:" STRING
@@ -48,6 +48,7 @@ POLICY_VALUE: /[a-zA-Z_][a-zA-Z0-9_]*/
 AGENT_TYPE: /[A-Z][a-zA-Z0-9]+/
 ID: /[a-zA-Z_][a-zA-Z0-9_]*/
 STRING: /"[^"]*"/
+DURATION: /[0-9]+(?:\.[0-9]+)?(ms|s|m)/
 INT: /[0-9]+/
 BOOL: "true" | "false"  # New: for boolean options
 COMMENT: /(#|\/\/)[^\n]*/
@@ -179,11 +180,15 @@ class SynTransformer(Transformer):
 
     def async_opt(self, c):
         n = self.transform_children(c)
-        return {'async': n[0] == 'true'}  # Convert string to bool
+        val = n[0]
+        return {'async': bool(val) if isinstance(val, bool) else str(val).lower() == 'true'}
 
     def timeout_opt(self, c):
         n = self.transform_children(c)
-        return {'timeout': n[0]}
+        raw = str(n[0]).strip()
+        if raw.endswith('s') and not raw.endswith('ms') and raw[:-1].isdigit():
+            return {'timeout': int(raw[:-1])}
+        return {'timeout': raw}
 
     def transform_opt(self, c):
         n = self.transform_children(c)
@@ -243,6 +248,7 @@ class SynTransformer(Transformer):
 
     def ID(self, s): return s.value
     def STRING(self, s): return s.value.strip('"')
+    def DURATION(self, s): return s.value
     def INT(self, s): return int(s.value)
     def AGENT_TYPE(self, s): return s.value
     def BOOL(self, s): return s.value == 'true'  # Convert to bool

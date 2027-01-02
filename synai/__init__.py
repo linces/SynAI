@@ -1,4 +1,4 @@
-__version__ = "1.13.0"
+__version__ = "1.14.0"
 
 import os
 from dotenv import load_dotenv
@@ -8,7 +8,14 @@ from .weave import build_synai
 from .weaver import weave_linker
 from .cli import cli
 from .runtime import SynRuntime, FALLBACK_CHAIN
-from .interfaces import LLMProvider
+from .interfaces import (
+    AllProvidersFailedError,
+    LLMProvider,
+    ProviderResponse,
+    SynAIExecutionError,
+    ToolExecutionError,
+    ToolNotRegisteredError,
+)
 from .profiles import MODEL_PROFILES, MODEL_REGISTRY, is_profile, resolve_model
 from .squad import AgentIdentity, MemoryBuffer, SquadMember, SquadRegistry
 from .bridges import (
@@ -56,6 +63,11 @@ __all__ = [
     "SynRuntime",
     "FALLBACK_CHAIN",
     "LLMProvider",
+    "ProviderResponse",
+    "SynAIExecutionError",
+    "ToolNotRegisteredError",
+    "ToolExecutionError",
+    "AllProvidersFailedError",
     # Squads & Memory
     "AgentIdentity",
     "MemoryBuffer",

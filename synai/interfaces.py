@@ -1,43 +1,52 @@
-from typing import Protocol, Optional
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Optional, Protocol
+
+
+class SynAIExecutionError(RuntimeError):
+    """Base typed exception for SynAI runtime execution failures."""
+
+
+class ToolNotRegisteredError(SynAIExecutionError):
+    """Raised when a TOOL node references an unregistered tool name."""
+
+
+class ToolExecutionError(SynAIExecutionError):
+    """Raised when a registered TOOL raises an exception during execution."""
+
+
+class AllProvidersFailedError(SynAIExecutionError):
+    """Raised when every candidate LLM provider or profile model fails."""
+
+
+@dataclass
+class ProviderResponse:
+    """Uniform optional result returned by LLM providers with usage and cost."""
+
+    content: str
+    provider: str = ""
+    model: str = ""
+    input_tokens: Optional[int] = None
+    output_tokens: Optional[int] = None
+    cost_usd: Optional[float] = None
+    duration_ms: Optional[float] = None
+    call_id: str = ""
 
 
 class LLMProvider(Protocol):
     """
-    Protocolo que qualquer driver de IA deve implementar para o SynAI.
-    Todos os providers no pacote synai.providers satisfazem este protocolo.
+    Protocol that any AI provider driver implements for SynAI.
+    Drivers may return either a plain `str` or a `ProviderResponse`.
     """
 
     provider_name: str
-    """Identificador único do provider (ex: 'anthropic', 'deepseek')."""
 
     def is_available(self) -> bool:
-        """
-        Retorna True se o provider está configurado e pronto para uso.
-        Tipicamente verifica se a API key está presente.
-        """
         ...
 
-    async def generate(self, prompt: str, model: str, **kwargs) -> str:
-        """
-        Gera uma resposta textual para o prompt dado.
-
-        Args:
-            prompt:     O texto de entrada.
-            model:      O identificador do modelo (ex: 'deepseek-chat').
-            max_tokens: Número máximo de tokens na resposta (kwarg).
-            temperature: Temperatura de amostragem (kwarg).
-            **kwargs:   Parâmetros extras aceitos pelo provider.
-
-        Returns:
-            A string de resposta gerada.
-        """
+    async def generate(self, prompt: str, model: str, **kwargs) -> str | ProviderResponse:
         ...
 
     async def get_embedding(self, text: str) -> Optional[list[float]]:
-        """
-        [Opcional] Gera vetor de embedding para o texto.
-
-        Returns:
-            Lista de floats representando o embedding, ou None se não suportado.
-        """
         ...

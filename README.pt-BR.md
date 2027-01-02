@@ -1,4 +1,4 @@
-# SynAI (`v1.13.0`)
+# SynAI (`v1.14.0`)
 
 [![CI](https://github.com/linces/SynAI/actions/workflows/ci.yml/badge.svg)](https://github.com/linces/SynAI/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/linces/SynAI)](https://github.com/linces/SynAI/releases/latest)
@@ -23,7 +23,7 @@ synai export-blood-stub examples/demo.synai --project demo
 synai-mcp
 ```
 
-## Principais Recursos (`v1.13.0`)
+## Principais Recursos (`v1.14.0`)
 
 - **9 drivers e catálogo 2026/2027:** Anthropic, OpenAI (`gpt-4.1`, `o3-mini`, `o4-mini`, `gpt-5`), Google Gemini, xAI Grok (`grok-4`), DeepSeek (`deepseek-v4`, `deepseek-v4-pro`, `deepseek-reasoner`), OpenRouter (`qwen4-max`, `qwen-3.8`, `qwen3-coder`, `glm-5.4`, `glm-5.3`, `kimi-k2`, `llama-4-maverick`, `llama-4-scout`, `mistral-medium-3`), Groq, Ollama (local) e NVIDIA NIM (`NvidiaDriver`). Os perfis `best-coder`/`best-reasoner` priorizam DeepSeek V4 Pro -> GLM 5.4 -> Qwen 4 Max antes de provedores pagos opcionais.
 - **Perfis semânticos de modelo:** roteie por intenção (`best-coder`, `best-reasoner`, `best-fast`, `best-free`, `best-rag`, `best-writer`, `best-local`, `auto`) sem fixar IDs no código.
@@ -39,7 +39,7 @@ synai-mcp
 - **Verificação real no CI com Blood `0.0.30` (`blood check` + `blood lint` estritos):** o GitHub Actions cria um pacote real via `blood new`, copia o stub `.blood` gerado (`@derive(Copy)` + guard ativo `BridgeError`) e valida ambos os comandos em todo push e tag.
 - **Gate automático de qualidade (`scripts/check_quality.py`):** varre todos os `.py`/`.md`/`.synai`/`.blood` contra segredos, emojis, `shell=True` e clichês de LLM.
 - **Servidor MCP stdio (`synai/mcp_server.py`):** servidor JSON-RPC 2.0 (`synai-mcp`) com transporte em stdlib (o pacote `synai` instala dependências leves via `pyproject.toml`; use `pip install .[providers]` para SDKs Anthropic/OpenAI/Google). Expõe 7 tools: 5 em memória, `synai_check_graph` (grava arquivos temporários via `tempfile.TemporaryDirectory()`) e `synai_blood_check` (subprocesso com `shell=False`, `allowed_roots` opcional).
-- **Motor real de execução por DAG (`v1.13.0`):** `SynRuntime.execute_workflow()` agenda ondas `nx.topological_generations` em paralelo (`asyncio.gather` + `Semaphore`), aplica `asyncio.wait_for` e `retry` reais com backoff, integra `ExecutionCircuitBreaker`, `TraceRecorder` e saúde por provedor, e unifica o comando `synai run` no CLI (mesmo caminho para `LLM` e `TOOL`).
+- **Motor real de execução por DAG (`v1.14.0`):** `SynRuntime.execute_workflow()` agenda ondas `nx.topological_generations` em paralelo (`asyncio.gather` + `Semaphore`), mantém `node_states` explícitos com propagação transitiva de `skipped`, lança erros tipados (`ToolNotRegisteredError`, `ToolExecutionError`, `AllProvidersFailedError`), roda tools síncronas em `asyncio.to_thread()`, aplica `transform`/`filter` declarativos e timeouts `ms/s/m`, unifica `call_model()` e `_call_profile()` com `ProviderResponse` opcional (custo real no `ExecutionCircuitBreaker` + `TraceRecorder` thread-safe) e unifica o `synai run` no CLI.
 - **Fronteira honesta em 3 camadas:** o SynAI valida estaticamente o DAG, ausência de atalhos sem verificador (`NetworkX`), anti-escalada opt-in (`--no-privilege-escalation`) e contratos de claim (`synai-verification-claim/v1`) *antes* da execução; ele **não** faz sandbox nem atenuação dentro de tools MCP externas em runtime. Use junto com um firewall de runtime (como o **HOL Guard**, integração aceita em [hashgraph-online/hol-guard#11351](https://github.com/hashgraph-online/hol-guard/pull/11351) via `contributions/mcp-servers/mcp.synai.json`) ou isolamento de SO/container.
 - **Kit de segurança e operação v1.12.0:** core enxuto (`pip install .[providers]` para SDKs Anthropic/OpenAI/Google), `Dockerfile` não-root, MCP `ping` + trava `allowed_roots` contra traversal, `manifest_sha256` canônico + `synai diff-manifest`, políticas JSON (`--policy`), sonda física de arquivo-marcador (`synai.testing.run_marker_file_probe`), trace/replay JSONL (`synai.trace`) e `ExecutionCircuitBreaker` thread-safe (`synai.circuit_breaker`).
 

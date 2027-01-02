@@ -69,7 +69,7 @@ def weave_linker(ast: Dict[str, Any], source_path: str) -> str:
         "source": os.path.basename(source_path),
         "nodes": node_count,
         "edges": edge_count,
-        "version": "1.13.0"
+        "version": "1.14.0"
     }
 
     # Estrutura final (NetworkX 3.x: edges="links" evita FutureWarning)

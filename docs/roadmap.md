@@ -1,6 +1,6 @@
 # SynAI Roadmap
 
-**Last updated:** January 2027 (`v1.13.0`)
+**Last updated:** January 2027 (`v1.14.0`)
 
 ## Completed
 
@@ -50,6 +50,14 @@ Based directly on the architectural review of `runtime.py`, `cli.py`, `ci.yml`, 
 - **Unified CLI/runtime (`synai/cli.py`):** `synai run` delegates straight to `SynRuntime.execute_workflow()` (same path for `LLM` and `TOOL` agents; added `--max-concurrency`, `--timeout`, `--retries`, `--trace`, `--continue-on-error`).
 - **Wired governance & observability:** `ExecutionCircuitBreaker`, `TraceRecorder`, and `provider_health` deprioritization (`>= 3` consecutive failures) now run inside `SynRuntime.execute_workflow()` and `SynRuntime.call_model()`.
 - **CI & packaging hygiene:** `.github/workflows/ci.yml` now executes all 9 offline test files (including `test_effects_v110.py`, `test_security_v112.py`, and `test_dag_runtime_v113.py`); removed duplicate `setup.py` in favor of `pyproject.toml`; updated `Dockerfile`; migrated `examples/sovereign_pipeline.synai` `writer` to explicit `fs:write`.
+
+### v1.14.0 - Typed Failures, Explicit DAG States, Unified Profile Governance & DSL Fixes (Completed 2027-01-02)
+Based directly on the second deep code audit of `runtime.py`, `parse.py`, and `trace.py`:
+- **Typed failure semantics:** `ToolNotRegisteredError`, `ToolExecutionError`, and `AllProvidersFailedError` replace silent string-wrapped errors.
+- **Explicit DAG state machine:** `node_states` (`pending`/`running`/`completed`/`failed`/`skipped`/`cancelled`) ensures transitive skip propagation across `A(fail) -> B(skipped) -> C(skipped)` with `--continue-on-error`.
+- **Non-blocking sync tools:** synchronous tools execute via `asyncio.to_thread()` so timeouts fire cleanly without freezing the event loop.
+- **Unified governance & real cost hook:** `call_model()` and `_call_profile()` share `_invoke_provider_attempt()`, supporting optional `ProviderResponse` (`input_tokens`, `output_tokens`, `cost_usd`) feeding `ExecutionCircuitBreaker.record_actual_cost()` and `TraceRecorder`.
+- **DSL & tracing fixes:** fixed `async: true` boolean bug in `parse.py`, added `timeout: ms/s/m` grammar support, implemented safe declarative edge `transform`/`filter`, added `threading.Lock()` to `TraceRecorder`, and added `tests/test_runtime_v114.py` to `.github/workflows/ci.yml` (10 test files).
 
 ## Next / Planned (External / Approval-Gated)
 

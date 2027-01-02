@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "synai"
-version = "1.13.0"
+version = "1.14.0"
 description = "Declarative Python DSL for multi-LLM orchestration, effect contracts, stdio MCP, and Blood/OpenCode interop"
 readme = "README.md"
 license = { file = "LICENSE" }

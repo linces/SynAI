@@ -1,4 +1,4 @@
-# SynAI (`v1.13.0`)
+# SynAI (`v1.14.0`)
 
 [![CI](https://github.com/linces/SynAI/actions/workflows/ci.yml/badge.svg)](https://github.com/linces/SynAI/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/linces/SynAI)](https://github.com/linces/SynAI/releases/latest)
@@ -23,7 +23,7 @@ synai export-blood-stub examples/demo.synai --project demo
 synai-mcp
 ```
 
-## Key Features (`v1.13.0`)
+## Key Features (`v1.14.0`)
 
 - **9 provider drivers & 2026/2027 model catalog:** Anthropic, OpenAI (`gpt-4.1`, `o3-mini`, `o4-mini`, `gpt-5`), Google Gemini, xAI Grok (`grok-4`), DeepSeek (`deepseek-v4`, `deepseek-v4-pro`, `deepseek-reasoner`), OpenRouter (`qwen4-max`, `qwen-3.8`, `qwen3-coder`, `glm-5.4`, `glm-5.3`, `kimi-k2`, `llama-4-maverick`, `llama-4-scout`, `mistral-medium-3`), Groq, Ollama (local), and NVIDIA NIM (`NvidiaDriver`). Cost-smart defaults route `best-coder`/`best-reasoner` through DeepSeek V4 Pro -> GLM 5.4 -> Qwen 4 Max before opt-in proprietary keys.
 - **Semantic model profiles:** route by intent (`best-coder`, `best-reasoner`, `best-fast`, `best-free`, `best-rag`, `best-writer`, `best-local`, `auto`) instead of hardcoding model IDs.
@@ -39,7 +39,7 @@ synai-mcp
 - **Real Blood `0.0.30` CI verification (strict `blood check` + `blood lint`):** GitHub Actions scaffolds a real package via `blood new`, injects the generated `.blood` contract stub (`@derive(Copy)` + active `BridgeError` guard), and enforces both `blood check` and `blood lint` on every push and tag.
 - **Auto-discovery quality gate (`scripts/check_quality.py`):** scans every tracked `.py`/`.md`/`.synai`/`.blood` file for leaked secrets, emojis, `shell=True`, and banned LLM clichés.
 - **Stdio MCP server (`synai/mcp_server.py`):** JSON-RPC 2.0 server (`synai-mcp`) using stdlib transport (the `synai` package installs lean core dependencies via `pyproject.toml`; use `pip install .[providers]` for Anthropic/OpenAI/Google SDKs). Exposes 7 tools: 5 in-memory, `synai_check_graph` (writes temp files via `tempfile.TemporaryDirectory()`), and `synai_blood_check` (subprocess via `shell=False`, optional `allowed_roots`).
-- **Real DAG execution engine (`v1.13.0`):** `SynRuntime.execute_workflow()` schedules `nx.topological_generations` waves in parallel (`asyncio.gather` + `Semaphore`), enforces real `asyncio.wait_for` timeouts and retries with backoff, wires `ExecutionCircuitBreaker`, `TraceRecorder`, and provider health tracking, and powers the unified `synai run` CLI (same path for `LLM` and `TOOL` agents).
+- **Real DAG execution engine (`v1.14.0`):** `SynRuntime.execute_workflow()` schedules `nx.topological_generations` waves in parallel (`asyncio.gather` + `Semaphore`), enforces explicit `node_states` (`pending`/`running`/`completed`/`failed`/`skipped`/`cancelled`) with transitive skip propagation, raises typed errors (`ToolNotRegisteredError`, `ToolExecutionError`, `AllProvidersFailedError`), runs sync tools via `asyncio.to_thread()`, supports declarative edge `transform`/`filter` + `ms/s/m` timeouts, unifies `call_model()` and `_call_profile()` under `_invoke_provider_attempt()` with optional `ProviderResponse` real cost tracking, thread-safe `TraceRecorder` JSONL, and powers the unified `synai run` CLI.
 - **Honest 3-layer security boundary:** SynAI validates the static DAG, zero verifier-bypass paths (`NetworkX`), optional anti-escalation (`--no-privilege-escalation`), and verification claim contracts (`synai-verification-claim/v1`) *before* execution; it does **not** sandbox or attenuate external MCP tools at runtime. Pair `synai-mcp` with a runtime firewall (such as **HOL Guard**, merged in [hashgraph-online/hol-guard#11351](https://github.com/hashgraph-online/hol-guard/pull/11351) via `contributions/mcp-servers/mcp.synai.json`) or OS/container isolation.
 - **v1.12.0 security & operability kit:** lean core dependencies (`pip install .[providers]` for Anthropic/OpenAI/Google SDKs), non-root `Dockerfile`, MCP `ping` + `allowed_roots` traversal guard, canonical `manifest_sha256` + `synai diff-manifest`, JSON policy files (`--policy`), physical marker-file probe (`synai.testing.run_marker_file_probe`), JSONL trace/replay (`synai.trace`), and thread-safe `ExecutionCircuitBreaker` (`synai.circuit_breaker`).
 
@@ -109,6 +109,7 @@ pytest -q tests/test_audit_fixes_v191.py
 pytest -q tests/test_effects_v110.py
 pytest -q tests/test_security_v112.py
 pytest -q tests/test_dag_runtime_v113.py
+pytest -q tests/test_runtime_v114.py
 python scripts/check_quality.py
 ```
 
