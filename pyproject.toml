@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "synai"
-version = "1.10.0"
+version = "1.12.0"
 description = "Declarative Python DSL for multi-LLM orchestration, effect contracts, stdio MCP, and Blood/OpenCode interop"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -17,11 +17,18 @@ dependencies = [
     "click",
     "networkx",
     "jsonschema",
+    "python-dotenv",
+    "httpx",
+]
+
+[project.optional-dependencies]
+providers = [
     "anthropic",
     "openai",
     "google-generativeai",
-    "python-dotenv",
-    "httpx",
+]
+all = [
+    "synai[providers]",
 ]
 
 [project.scripts]

@@ -100,7 +100,12 @@ def test_opt_in_verifier_gate_blocks_direct_write_and_passes_verified_flow(tmp_p
     assert blocked["ok"] is False
     assert blocked["violations"] == []
     assert blocked["verifier_violations"] == [
-        {"agent": "writer", "missing_verifier_for": ["fs:write"], "declared_needs": ["llm", "fs:write"]}
+        {
+            "agent": "writer",
+            "missing_verifier_for": ["fs:write"],
+            "declared_needs": ["llm", "fs:write"],
+            "bypass_paths": [["producer", "writer"]],
+        }
     ]
 
     verified_man = export_agent_manifest(_build_flow(include_verifier=True), project_name="with_ver")

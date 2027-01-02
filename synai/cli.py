@@ -7,7 +7,13 @@ from .parse import parse_synai
 from .weave import build_synai
 from .weaver import weave_linker
 from .runtime import SynRuntime
-from .bridges import export_agent_manifest, export_blood_contract_stub, validate_manifest_effects
+from .bridges import (
+    diff_manifests,
+    export_agent_manifest,
+    export_blood_contract_stub,
+    load_policy_file,
+    validate_manifest_effects,
+)
 
 @click.group()
 def cli():
@@ -215,17 +221,48 @@ def export_manifest_cmd(file_path, output, project):
 
 @cli.command(name='validate-effects')
 @click.argument('file_path')
-@click.option('--allow', default='llm', help='Comma-separated allowlist (e.g. llm,fs:read,network).')
-@click.option('--require-verifier-before', default='', help='Comma-separated protected effects requiring a verifier predecessor (e.g. fs:write,shell).')
-def validate_effects_cmd(file_path, allow, require_verifier_before):
-    """Fail if any agent exceeds allowed effects or misses a required verifier stage."""
+@click.option('--allow', default=None, help='Comma-separated allowlist (e.g. llm,fs:read,network).')
+@click.option('--require-verifier-before', default=None, help='Comma-separated protected effects requiring all paths to pass through a verifier (e.g. fs:write,shell).')
+@click.option('--no-privilege-escalation', is_flag=True, default=False, help='Fail if any downstream edge grants wider effects than its caller.')
+@click.option('--policy', 'policy_path', default=None, help='Optional JSON policy file (CLI flags override file defaults).')
+def validate_effects_cmd(file_path, allow, require_verifier_before, no_privilege_escalation, policy_path):
+    """Fail if any agent exceeds allowed effects, bypasses a verifier, or escalates privileges."""
+    pol = load_policy_file(policy_path) if policy_path else {}
     ast = _load_ast_file(file_path)
     man = export_agent_manifest(ast)
-    allowed = tuple(x.strip() for x in str(allow or '').split(',') if x.strip())
-    req_ver = tuple(x.strip() for x in str(require_verifier_before or '').split(',') if x.strip())
-    res = validate_manifest_effects(man, allowed_effects=allowed, require_verifier_before=req_ver)
+    if allow is not None:
+        allowed = tuple(x.strip() for x in str(allow).split(',') if x.strip())
+    else:
+        allowed = tuple(pol.get('allowed_effects') or ('llm',))
+    if require_verifier_before is not None:
+        req_ver = tuple(x.strip() for x in str(require_verifier_before).split(',') if x.strip())
+    else:
+        req_ver = tuple(pol.get('require_verifier_before') or ())
+    no_esc = bool(no_privilege_escalation or pol.get('no_privilege_escalation', False))
+    res = validate_manifest_effects(
+        man,
+        allowed_effects=allowed,
+        require_verifier_before=req_ver,
+        no_privilege_escalation=no_esc,
+    )
     click.echo(json.dumps(res, indent=2, ensure_ascii=False))
     if not res['ok']:
+        raise SystemExit(1)
+
+
+@cli.command(name='diff-manifest')
+@click.argument('old_path')
+@click.argument('new_path')
+@click.option('--fail-on-escalation', is_flag=True, default=False, help='Exit 1 if new agents or widened effects are detected.')
+def diff_manifest_cmd(old_path, new_path, fail_on_escalation):
+    """Show deterministic structural diff and effect changes between two manifest JSON files."""
+    with open(old_path, 'r', encoding='utf-8') as f_old:
+        old_man = json.load(f_old)
+    with open(new_path, 'r', encoding='utf-8') as f_new:
+        new_man = json.load(f_new)
+    diff = diff_manifests(old_man, new_man)
+    click.echo(json.dumps(diff, indent=2, ensure_ascii=False))
+    if fail_on_escalation and diff['has_effect_escalation']:
         raise SystemExit(1)
 
 

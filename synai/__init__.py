@@ -1,4 +1,4 @@
-__version__ = "1.10.0"
+__version__ = "1.12.0"
 
 import os
 from dotenv import load_dotenv
@@ -12,17 +12,27 @@ from .interfaces import LLMProvider
 from .profiles import MODEL_PROFILES, MODEL_REGISTRY, is_profile, resolve_model
 from .squad import AgentIdentity, MemoryBuffer, SquadMember, SquadRegistry
 from .bridges import (
+    CLAIM_SCHEMA,
+    MANIFEST_SCHEMA,
+    build_verification_claim,
     check_and_repair_loop,
+    compute_manifest_hash,
+    diff_manifests,
     export_agent_manifest,
     export_blood_contract_stub,
     export_opencode_skill_file,
     import_agent_manifest,
+    load_policy_file,
     generate_opencode_config,
     generate_agent_skill_md,
     parse_blood_check_output,
     run_blood_check,
     validate_manifest_effects,
+    validate_verification_claim,
 )
+from .circuit_breaker import CircuitBreakerTripped, ExecutionCircuitBreaker
+from .testing import guarded_write_in_sandbox, run_marker_file_probe
+from .trace import TraceRecorder, read_trace, replay_trace_decisions
 
 # Providers — imports diretos para conveniência
 from .providers import (
@@ -52,9 +62,16 @@ __all__ = [
     "SquadMember",
     "SquadRegistry",
     # Interop Bridges (Blood / OpenCode)
+    "CLAIM_SCHEMA",
+    "MANIFEST_SCHEMA",
+    "build_verification_claim",
+    "compute_manifest_hash",
+    "diff_manifests",
     "export_agent_manifest",
     "import_agent_manifest",
+    "load_policy_file",
     "validate_manifest_effects",
+    "validate_verification_claim",
     "export_blood_contract_stub",
     "parse_blood_check_output",
     "check_and_repair_loop",
@@ -62,6 +79,14 @@ __all__ = [
     "generate_opencode_config",
     "generate_agent_skill_md",
     "run_blood_check",
+    # Security, Trace, Circuit Breaker & Boundary Testing
+    "CircuitBreakerTripped",
+    "ExecutionCircuitBreaker",
+    "TraceRecorder",
+    "read_trace",
+    "replay_trace_decisions",
+    "guarded_write_in_sandbox",
+    "run_marker_file_probe",
     # Model Routing
     "MODEL_PROFILES",
     "MODEL_REGISTRY",

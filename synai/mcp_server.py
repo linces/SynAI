@@ -36,7 +36,7 @@ from .profiles import MODEL_PROFILES, resolve_model
 from .weave import build_synai
 from .weaver import weave_linker
 
-SERVER_INFO = {"name": "synai-mcp", "version": "1.10.0"}
+SERVER_INFO = {"name": "synai-mcp", "version": "1.12.0"}
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS: List[Dict[str, Any]] = [
@@ -81,6 +81,11 @@ TOOLS: List[Dict[str, Any]] = [
             "properties": {
                 "target_path": {"type": "string"},
                 "mode": {"type": "string", "enum": ["check", "test"], "default": "check"},
+                "allowed_roots": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Optional list of directories constraining target_path against traversal.",
+                },
             },
             "required": ["target_path"],
         },
@@ -102,7 +107,12 @@ TOOLS: List[Dict[str, Any]] = [
                     "type": "array",
                     "items": {"type": "string"},
                     "default": [],
-                    "description": "Optional protected effects (e.g. fs:write, shell) requiring an incoming edge from a verifier node.",
+                    "description": "Optional protected effects (e.g. fs:write, shell) requiring all paths to pass through a verifier node.",
+                },
+                "no_privilege_escalation": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Reject downstream edges granting wider effects than the caller unless approval_gate is set.",
                 },
             },
             "required": ["source"],
@@ -161,9 +171,12 @@ def _call_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         }
 
     if name == "synai_blood_check":
+        roots_raw = args.get("allowed_roots")
+        allowed_roots = tuple(str(r) for r in roots_raw if str(r).strip()) if isinstance(roots_raw, list) and roots_raw else None
         return run_blood_check(
             str(args.get("target_path") or "."),
             mode=str(args.get("mode") or "check"),
+            allowed_roots=allowed_roots,
         )
 
     if name == "synai_generate_opencode_config":
@@ -174,10 +187,12 @@ def _call_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         man = export_agent_manifest(ast)
         allowed = tuple(args.get("allowed_effects") or ["llm"])
         req_ver = tuple(args.get("require_verifier_before") or ())
+        no_esc = bool(args.get("no_privilege_escalation", False))
         return validate_manifest_effects(
             man,
             allowed_effects=allowed,
             require_verifier_before=req_ver,
+            no_privilege_escalation=no_esc,
         )
 
     if name == "synai_export_blood_stub":
@@ -190,12 +205,20 @@ def _call_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
 
 def handle_rpc_request(req: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """Pure JSON-RPC 2.0 request handler (unit-testable offline)."""
+    if not isinstance(req, dict):
+        return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid Request"}}
     method = str(req.get("method") or "")
     req_id = req.get("id")
-    params = req.get("params") or {}
+    raw_params = req.get("params")
+    if raw_params is not None and not isinstance(raw_params, dict):
+        return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": "Invalid params: expected object"}}
+    params = raw_params or {}
 
     if method == "notifications/initialized":
         return None
+
+    if method == "ping":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {}}
 
     if method == "initialize":
         return {
@@ -213,7 +236,9 @@ def handle_rpc_request(req: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 
     if method == "tools/call":
         t_name = str(params.get("name") or "")
-        t_args = params.get("arguments") or {}
+        t_args = params.get("arguments", {})
+        if not isinstance(t_args, dict):
+            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": "Invalid params: arguments must be an object"}}
         try:
             data = _call_tool(t_name, t_args)
             return {

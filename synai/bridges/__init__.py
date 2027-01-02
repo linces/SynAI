@@ -1,22 +1,36 @@
 # -*- coding: utf-8 -*-
 """Interoperability bridges for SynAI (clean-room adapters)."""
 from .blood_opencode import (
+    CLAIM_SCHEMA,
+    MANIFEST_SCHEMA,
+    build_verification_claim,
     check_and_repair_loop,
+    compute_manifest_hash,
+    diff_manifests,
     export_agent_manifest,
     export_blood_contract_stub,
     export_opencode_skill_file,
     generate_agent_skill_md,
     generate_opencode_config,
     import_agent_manifest,
+    load_policy_file,
     parse_blood_check_output,
     run_blood_check,
     validate_manifest_effects,
+    validate_verification_claim,
 )
 
 __all__ = [
+    "CLAIM_SCHEMA",
+    "MANIFEST_SCHEMA",
+    "build_verification_claim",
+    "compute_manifest_hash",
+    "diff_manifests",
     "export_agent_manifest",
     "import_agent_manifest",
+    "load_policy_file",
     "validate_manifest_effects",
+    "validate_verification_claim",
     "export_blood_contract_stub",
     "parse_blood_check_output",
     "check_and_repair_loop",

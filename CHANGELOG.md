@@ -2,6 +2,18 @@
 
 All notable changes to SynAI are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [1.12.0] - 2027-01-02
+
+### Added
+- **Wave 1 (Hardening & packaging):** optional `providers` extras (`anthropic`, `openai`, `google-generativeai`) in `pyproject.toml` and `setup.py`; non-root `Dockerfile` and `.dockerignore`; MCP `ping` method; strict JSON-RPC `-32602` validation; optional `allowed_roots` traversal guard in `run_blood_check` / `synai_blood_check`; explicit `warnings[]` for coarse legacy `fs`.
+- **Wave 2 (Graph soundness, delegation & physical probe):** NetworkX bypass-path verification (`bypass_paths`) ensuring all paths to protected effects pass through a verifier node; opt-in `no_privilege_escalation` (`--no-privilege-escalation` CLI/MCP); first-class verification claim contract (`build_verification_claim`, `validate_verification_claim`, `synai-verification-claim/v1`); offline physical marker-file boundary probe (`synai/testing/boundary_probe.py`: `run_marker_file_probe`, `guarded_write_in_sandbox`).
+- **Wave 3 (Policy, hashing, trace & circuit breaker):** canonical `manifest_sha256` (`compute_manifest_hash`), deterministic `diff_manifests` and CLI `synai diff-manifest --fail-on-escalation`, declarative JSON policy loader (`load_policy_file`) and CLI `synai validate-effects --policy`, append-only JSONL trace recorder/replay (`synai/trace.py`), and thread-safe local `ExecutionCircuitBreaker` (`synai/circuit_breaker.py`).
+- Comprehensive offline unit test suite `tests/test_security_v112.py`.
+
+### Fixed
+- Updated stale `opencode-ai/opencode` reference to `anomalyco/opencode` in `synai/bridges/blood_opencode.py`.
+- Synchronized package metadata version (`1.12.0`) across `synai/__init__.py`, `synai/weaver.py`, `synai/mcp_server.py`, `setup.py`, and `pyproject.toml`.
+
 ## [1.10.0] - 2027-01-01
 
 ### Added
