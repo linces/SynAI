@@ -36,7 +36,7 @@ from .profiles import MODEL_PROFILES, resolve_model
 from .weave import build_synai
 from .weaver import weave_linker
 
-SERVER_INFO = {"name": "synai-mcp", "version": "1.14.0"}
+SERVER_INFO = {"name": "synai-mcp", "version": "1.14.1"}
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS: List[Dict[str, Any]] = [

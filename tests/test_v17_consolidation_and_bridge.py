@@ -60,7 +60,7 @@ def test_weaver_detects_cycles_and_exports_links(tmp_path):
     res = weave_linker(_sample_ast(cyclic=False), str(src))
     assert "2 nodes" in res
     linked = json.loads((tmp_path / "ok_linked.synx").read_text(encoding="utf-8"))
-    assert linked["metadata"]["version"] == "1.14.0"
+    assert linked["metadata"]["version"] == "1.14.1"
     assert "links" in linked["graph"]
     assert len(linked["graph"]["links"]) == 1
 

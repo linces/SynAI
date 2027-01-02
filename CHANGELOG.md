@@ -2,6 +2,11 @@
 
 All notable changes to SynAI are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [1.14.1] - 2027-01-02
+
+### Fixed
+- **Core install without `[providers]` crashed on import:** made `AsyncOpenAI` import lazy inside `DeepSeekDriver._get_client()` and `GrokDriver._get_client()` (matching `GroqDriver`), fixing `ModuleNotFoundError: No module named 'openai'` when running `synai-mcp` or `Dockerfile` with lean core dependencies only.
+
 ## [1.14.0] - 2027-01-02
 
 ### Fixed

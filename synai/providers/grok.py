@@ -5,8 +5,7 @@ Driver dedicado para manter o registry explícito e não poluir o driver OpenAI.
 Env: XAI_API_KEY
 """
 import os
-from typing import Optional
-from openai import AsyncOpenAI
+from typing import Any, Optional
 
 
 class GrokDriver:
@@ -24,14 +23,20 @@ class GrokDriver:
 
     def __init__(self, api_key: Optional[str] = None):
         self.api_key = api_key or os.getenv("XAI_API_KEY", "")
-        self._client: Optional[AsyncOpenAI] = None
+        self._client: Optional[Any] = None
 
     def is_available(self) -> bool:
         """Retorna True se a API key está configurada."""
         return bool(self.api_key)
 
-    def _get_client(self) -> AsyncOpenAI:
+    def _get_client(self) -> Any:
         if not self._client:
+            try:
+                from openai import AsyncOpenAI
+            except ImportError as exc:
+                raise ImportError(
+                    "SDK openai nao instalado. Execute: pip install 'synai[providers]'"
+                ) from exc
             self._client = AsyncOpenAI(
                 api_key=self.api_key,
                 base_url=self.BASE_URL,
