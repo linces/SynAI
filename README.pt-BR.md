@@ -1,7 +1,11 @@
 # SynAI (`v1.10.0`)
 
 [![CI](https://github.com/linces/SynAI/actions/workflows/ci.yml/badge.svg)](https://github.com/linces/SynAI/actions/workflows/ci.yml)
-[![SynAI MCP server](https://glama.ai/mcp/servers/linces/SynAI/badge)](https://glama.ai/mcp/servers/linces/SynAI)
+[![Release](https://img.shields.io/github/v/release/linces/SynAI)](https://github.com/linces/SynAI/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/linces/SynAI)](LICENSE)
+[![Python](https://img.shields.io/badge/python-3.10--3.13-blue)](pyproject.toml)
+[![HOL Guard](https://img.shields.io/badge/HOL%20Guard-merged%20%2311351-16a34a)](https://github.com/hashgraph-online/hol-guard/pull/11351)
+[![Glama Score](https://glama.ai/mcp/servers/linces/SynAI/badges/score.svg)](https://glama.ai/mcp/servers/linces/SynAI)
 
 [English](README.md) | **Português (BR)**
 
