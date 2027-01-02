@@ -24,17 +24,17 @@ Based directly on technical feedback from `r/LLMDevs` (`alissonidalo` / Ailin¹,
 - Mapped `FileSystemRead` / `FileSystemWrite` names in `.blood` contract stubs.
 - Fixed `synai/mcp_server.py` docstring (5 -> 7 tools) and synchronized EN/PT-BR docs.
 
-## In Progress
-
-### HOL Guard External MCP Integration (`hashgraph-online/hol-guard`)
+### HOL Guard External MCP Integration (`hashgraph-online/hol-guard#11351` - Merged 2027-01-02)
+- Merged upstream in [hashgraph-online/hol-guard#11351](https://github.com/hashgraph-online/hol-guard/pull/11351) by `kantorcodes` (approved by `kantorcodes` and `internet-dot`, 3 commits, 309 checks).
 - `contributions/mcp-servers/mcp.synai.json` (`trustClass: "external"`, `activation: "opt-in"`, `launch.kind: "direct-command"`, `command: "synai-mcp"`).
-- 6 pure tools on `inherit`, `synai_blood_check` and `other` on `review`.
+- 6 pure/local tools on `inherit`, `synai_blood_check` and `other` on `review`.
 - Per-extension trust binding `contracts/extensions/trust/command.mcp-synai.v1.json`.
 
 ## Next / Planned
 
 ### Packaging & Registry Hygiene
-- Add `pyproject.toml` (coexisting with `setup.py`) to simplify `pipx` / `uv` installs and prepare optional PyPI publishing.
+- Optional PyPI publishing (`pyproject.toml` and `setup.py` are now present) to simplify `pipx` / `uv` installs.
+- Claim the `mcp.synai` publisher page on Extension Studio and evaluate directory listings (`glama.ai` + `awesome-mcp-servers`).
 - Keep `.blood` stub idioms aligned with newer pre-alpha Blood compiler releases.
 
 ### Longer-Term (DSL & Runtime)

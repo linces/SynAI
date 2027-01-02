@@ -34,7 +34,7 @@ synai-mcp
 - **Real Blood `0.0.30` CI verification (strict `blood check` + `blood lint`):** GitHub Actions scaffolds a real package via `blood new`, injects the generated `.blood` contract stub (`@derive(Copy)` + active `BridgeError` guard), and enforces both `blood check` and `blood lint` on every push and tag.
 - **Auto-discovery quality gate (`scripts/check_quality.py`):** scans every tracked `.py`/`.md`/`.synai`/`.blood` file for leaked secrets, emojis, `shell=True`, and banned LLM clichés.
 - **Stdio MCP server (`synai/mcp_server.py`):** JSON-RPC 2.0 server (`synai-mcp`) using stdlib transport (the `synai` package installs runtime dependencies via `setup.py`). Exposes 7 tools: 5 in-memory, `synai_check_graph` (writes temp files via `tempfile.TemporaryDirectory()`), and `synai_blood_check` (subprocess via `shell=False`).
-- **Honest 3-layer security boundary:** SynAI validates the static DAG, declared effects, and optional verifier predecessors *before* execution; it does **not** sandbox or attenuate external MCP tools at runtime. Pair `synai-mcp` with a runtime firewall (e.g., **HOL Guard**, `contributions/mcp-servers/mcp.synai.json`) or OS/container isolation.
+- **Honest 3-layer security boundary:** SynAI validates the static DAG, declared effects, and optional verifier predecessors *before* execution; it does **not** sandbox or attenuate external MCP tools at runtime. Pair `synai-mcp` with a runtime firewall (such as **HOL Guard**, merged in [hashgraph-online/hol-guard#11351](https://github.com/hashgraph-online/hol-guard/pull/11351) via `contributions/mcp-servers/mcp.synai.json`) or OS/container isolation.
 
 ## Model Profiles
 

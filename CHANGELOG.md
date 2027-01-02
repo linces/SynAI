@@ -10,6 +10,7 @@ All notable changes to SynAI are documented here. Format follows [Keep a Changel
 - Negative boundary unit test (`tests/test_effects_v110.py`) documenting the static DAG vs runtime (*confused-deputy*) boundary.
 - `FileSystemRead` / `FileSystemWrite` mappings in `.blood` contract stubs.
 - Repository community health and governance files (`SECURITY.md`, `CHANGELOG.md`, `CODE_OF_CONDUCT.md`, `pyproject.toml`, `.github/` templates, `dependabot.yml`).
+- External opt-in **HOL Guard** MCP integration merged upstream in [hashgraph-online/hol-guard#11351](https://github.com/hashgraph-online/hol-guard/pull/11351) (`contributions/mcp-servers/mcp.synai.json` + trust contract `command.mcp-synai.v1.json`).
 
 ### Fixed
 - Clarified `synai-mcp` documentation across READMEs, manuals, and `synai/mcp_server.py` docstring (7 tools; stdlib JSON-RPC transport vs `setup.py` runtime deps; `synai_check_graph` temp file `check_linked.synx`; `synai_blood_check` subprocess `shell=False`).
