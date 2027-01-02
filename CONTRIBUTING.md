@@ -17,6 +17,9 @@ Thank you for contributing. SynAI is licensed under the standard **MIT License**
    pytest -q tests/test_mcp_and_cli.py
    pytest -q tests/test_blood_contracts_v18.py
    pytest -q tests/test_synai_pipeline_cli.py
+   pytest -q tests/test_audit_fixes_v191.py
+   pytest -q tests/test_effects_v110.py
+   python scripts/check_quality.py
    synai check examples/demo.synai
    synai check examples/sovereign_pipeline.synai
    ```

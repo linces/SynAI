@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "synai"
+version = "1.10.0"
+description = "Declarative Python DSL for multi-LLM orchestration, effect contracts, stdio MCP, and Blood/OpenCode interop"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [
+    { name = "Linces Marques", email = "linces@gmail.com" },
+]
+dependencies = [
+    "lark",
+    "click",
+    "networkx",
+    "jsonschema",
+    "anthropic",
+    "openai",
+    "google-generativeai",
+    "python-dotenv",
+    "httpx",
+]
+
+[project.scripts]
+synai = "synai.cli:cli"
+synai-mcp = "synai.mcp_server:main"
+
+[project.urls]
+Homepage = "https://github.com/linces/SynAI"
+Repository = "https://github.com/linces/SynAI"
+Issues = "https://github.com/linces/SynAI/issues"
+Changelog = "https://github.com/linces/SynAI/blob/main/CHANGELOG.md"
+
+[tool.setuptools.packages.find]
+include = ["synai*"]

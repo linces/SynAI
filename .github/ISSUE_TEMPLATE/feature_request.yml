@@ -1,0 +1,19 @@
+name: Feature request
+description: Propose a focused improvement to SynAI
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or gap
+      description: What real workflow limitation does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed approach
+      description: Keep scope focused, offline-testable, and explicit about any new effects or dependencies.
+    validations:
+      required: true

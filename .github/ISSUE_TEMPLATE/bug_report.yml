@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a reproducible bug in SynAI
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal offline reproduction
+      description: Steps, .synai snippet, or command to reproduce (never include API keys or secrets).
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "SynAI v1.10.0, Python 3.12, Windows/Linux/macOS"
+    validations:
+      required: true

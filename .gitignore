@@ -2,7 +2,6 @@
 .env
 .env.*
 !.env.example
-docs/roadmap.md
 
 # Python cache and build files
 __pycache__/
