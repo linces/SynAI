@@ -24,7 +24,7 @@ Guia operacional para agentes de linha de comando (OpenCode, Blood agents ou scr
 | `synai validate-effects <arquivo> --allow llm,fs:read [--require-verifier-before fs:write,shell]` | Sai com código `1` se exceder `needs` ou faltar nó verificador | Não |
 | `synai export-blood-stub <arquivo> [--project] [-o]` | Gera stub clean-room `.blood` | Não |
 | `synai run <val.synx> [--real] [--policy free] [--api-key] [--xai-key] [--google-key]` | Executa workflow (ordem topológica, event loop único, mock por padrão) | Só com `--real` |
-| `synai-mcp` | Inicia servidor MCP stdio (transporte JSON-RPC stdlib; pacote `synai` instala deps via `setup.py`) | Não |
+| `synai-mcp` | Inicia servidor MCP stdio (transporte JSON-RPC stdlib; pacote `synai` instala deps via `pyproject.toml`) | Não |
 
 ## 3. Servidor MCP Stdio (`synai-mcp`)
 

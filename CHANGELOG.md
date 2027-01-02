@@ -2,6 +2,19 @@
 
 All notable changes to SynAI are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [1.13.0] - 2027-01-02
+
+### Added
+- **Real DAG execution engine (`synai/runtime.py`):** replaced sequential statement execution and artificial `asyncio.sleep` delays with NetworkX `topological_generations` wave scheduling, parallel `asyncio.gather` bounded by `Semaphore(max_concurrency)`, real `asyncio.wait_for` per-node timeouts (numeric or duration strings like `45s`/`500ms`), real retries with bounded exponential backoff, cycle rejection, and `fail_fast` / branch-skip propagation.
+- **Runtime governance & observability wired in:** integrated optional `ExecutionCircuitBreaker`, `TraceRecorder`, and per-provider health tracking (`provider_health`, deprioritizing providers with `>= 3` consecutive failures) directly into `SynRuntime.execute_workflow()` and `SynRuntime.call_model()`.
+- **Offline unit test suite:** added `tests/test_dag_runtime_v113.py` covering parallel waves, real timeouts, retries, cycle rejection, circuit breaker integration, provider health ordering, and unified CLI execution.
+
+### Changed
+- **Unified CLI and Runtime (`synai/cli.py`):** `synai run` now delegates directly to `SynRuntime.execute_workflow()` for both `LLM` and `TOOL` agents (added `--max-concurrency`, `--timeout`, `--retries`, `--trace`, `--continue-on-error`).
+- **Single-source packaging:** removed duplicated `setup.py` and consolidated all metadata, dependencies, extras, and entry points in `pyproject.toml`; updated `Dockerfile`, `SECURITY.md`, READMEs, and manuals.
+- **CI parity (`.github/workflows/ci.yml`):** added `tests/test_effects_v110.py`, `tests/test_security_v112.py`, and `tests/test_dag_runtime_v113.py` to the offline pytest matrix (all 9 test files now run on Python 3.10 to 3.13).
+- **Clean example:** declared explicit `needs: ["llm", "fs:write"]` on `writer` in `examples/sovereign_pipeline.synai` (zero legacy `fs` warnings).
+
 ## [1.12.0] - 2027-01-02
 
 ### Added

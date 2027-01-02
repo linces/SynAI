@@ -7,7 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN groupadd -r synai && useradd -r -g synai -m -d /home/synai synai
 
 WORKDIR /app
-COPY pyproject.toml setup.py README.md LICENSE ./
+COPY pyproject.toml README.md LICENSE ./
 COPY synai ./synai
 
 RUN pip install --no-cache-dir . && chown -R synai:synai /app

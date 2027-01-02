@@ -1,6 +1,6 @@
 # SynAI Roadmap
 
-**Last updated:** January 2027 (`v1.12.0`)
+**Last updated:** January 2027 (`v1.13.0`)
 
 ## Completed
 
@@ -44,13 +44,21 @@ Based directly on code audit and `r/LLMDevs` discussion (`segadiarrah`, `Festum`
   - Added append-only JSONL trace recorder and offline replay summary (`synai/trace.py`: `TraceRecorder`, `read_trace`, `replay_trace_decisions`).
   - Added thread-safe local circuit breaker (`synai/circuit_breaker.py`: `ExecutionCircuitBreaker`, `CircuitBreakerTripped`) covering `max_calls`, `max_cost_usd`, sliding-window `max_calls_per_minute`, and `max_retries_per_node`.
 
+### v1.13.0 - Real DAG Execution Engine, Unified CLI, Wired Governance & CI Parity (Completed 2027-01-02)
+Based directly on the architectural review of `runtime.py`, `cli.py`, `ci.yml`, and packaging:
+- **DAG execution engine (`synai/runtime.py`):** NetworkX `topological_generations` wave scheduling, parallel `asyncio.gather` + `Semaphore(max_concurrency)`, real `asyncio.wait_for` timeout (`45s`/`500ms`/numeric), real retries with backoff, cycle rejection, and `fail_fast` / branch-skip propagation (removed artificial `asyncio.sleep` placeholders).
+- **Unified CLI/runtime (`synai/cli.py`):** `synai run` delegates straight to `SynRuntime.execute_workflow()` (same path for `LLM` and `TOOL` agents; added `--max-concurrency`, `--timeout`, `--retries`, `--trace`, `--continue-on-error`).
+- **Wired governance & observability:** `ExecutionCircuitBreaker`, `TraceRecorder`, and `provider_health` deprioritization (`>= 3` consecutive failures) now run inside `SynRuntime.execute_workflow()` and `SynRuntime.call_model()`.
+- **CI & packaging hygiene:** `.github/workflows/ci.yml` now executes all 9 offline test files (including `test_effects_v110.py`, `test_security_v112.py`, and `test_dag_runtime_v113.py`); removed duplicate `setup.py` in favor of `pyproject.toml`; updated `Dockerfile`; migrated `examples/sovereign_pipeline.synai` `writer` to explicit `fs:write`.
+
 ## Next / Planned (External / Approval-Gated)
 
 - Submit 1-line directory listing PR to `punkpeye/awesome-mcp-servers` (Glama backlink requirement already met).
 - Optional PyPI publication (`pip install synai` + `pip install synai[providers]`) to simplify `pipx` / `uv` installs.
 - Claim/publish remaining HOL Guard Extension Studio Setup guide once Cloudflare WAF rule on `PATCH /api/guard/extensions/mcp.synai/profile` is cleared (`hashgraph-online/hol-guard` Discussion `#11371`).
 - Keep `.blood` stub idioms aligned with newer pre-alpha Blood compiler releases.
-- Longer-term DSL: declarative `if`/`else` and bounded `repeat until` workflow control flow.
+- Pluggable memory interface (in-memory default; keep core DB-free) and longer-term DSL control flow (`if`/`else`, bounded `repeat until`).
+- External SDKs (Delphi/PHP/Dart), REST/WebSocket API, and visual builder intentionally deferred until runtime API stabilizes further.
 
 ## Contributions
 

@@ -7,6 +7,7 @@ from .parse import parse_synai
 from .weave import build_synai
 from .weaver import weave_linker
 from .runtime import SynRuntime
+from .trace import TraceRecorder
 from .bridges import (
     diff_manifests,
     export_agent_manifest,
@@ -85,11 +86,28 @@ def link(synx_path, diagram):
 @click.argument('synx_path')
 @click.option('--real', is_flag=True, help='Use real API')
 @click.option('--policy', default=None, help='Routing policy: free, balanced, premium, local, openrouter_first')
+@click.option('--max-concurrency', default=4, show_default=True, type=int, help='Max concurrent nodes per DAG wave.')
+@click.option('--timeout', 'default_timeout', default=None, type=float, help='Default per-node timeout in seconds.')
+@click.option('--retries', 'default_retries', default=0, show_default=True, type=int, help='Default retries per node.')
+@click.option('--trace', 'trace_path', default=None, help='Optional JSONL trace output path.')
+@click.option('--continue-on-error', is_flag=True, default=False, help='Continue independent branches after a node failure.')
 @click.option('--api-key', help='Anthropic API key for real mode (overrides .env)')
 @click.option('--xai-key', help='xAI API key for real mode (overrides .env)')
 @click.option('--google-key', help='Google API key for real mode (overrides .env)')
-def run(synx_path, real, policy, api_key, xai_key, google_key):
-    # Auto-detect linked file with path fix (no double)
+def run(
+    synx_path,
+    real,
+    policy,
+    max_concurrency,
+    default_timeout,
+    default_retries,
+    trace_path,
+    continue_on_error,
+    api_key,
+    xai_key,
+    google_key,
+):
+    """Execute a workflow via SynRuntime's DAG wave scheduler (unified path for LLM and TOOL agents)."""
     dir_name = os.path.dirname(synx_path)
     base_name = os.path.basename(synx_path)
     if '_linked' not in base_name:
@@ -102,14 +120,13 @@ def run(synx_path, real, policy, api_key, xai_key, google_key):
         if os.path.exists(linked_path):
             synx_path = linked_path
             click.echo(f"Using linked file: {synx_path}")
-        else:
+        elif not os.path.exists(synx_path):
             click.echo(f"Error: {synx_path} not found. Run 'synai link' first.")
-            return
-    # If already _linked, use as is
+            raise SystemExit(1)
 
     if not os.path.exists(synx_path):
         click.echo(f"Error: {synx_path} not found.")
-        return
+        raise SystemExit(1)
 
     if api_key:
         os.environ['ANTHROPIC_API_KEY'] = api_key
@@ -120,63 +137,35 @@ def run(synx_path, real, policy, api_key, xai_key, google_key):
 
     with open(synx_path, 'r', encoding='utf-8') as sf:
         data = json.load(sf)
-    ast = data['validated_ast']
-    G = nx.node_link_graph(data['graph'], edges="links")
+    ast = data.get('validated_ast', data)
 
-    # Find run and workflow
     run_decl = next((d for d in ast['declarations'] if d['type'] == 'Run'), None)
     if not run_decl:
         click.echo("Error: No 'run' declaration in AST.")
-        return
-    orch_name = run_decl['orchestrator']
-    wf_name = run_decl['workflow']
+        raise SystemExit(1)
 
-    orch = next((d for d in ast['declarations'] if d['type'] == 'Orchestrator' and d['name'] == orch_name), None)
-    if not orch:
-        click.echo(f"Error: Orchestrator '{orch_name}' not found.")
-        return
+    resolved_policy = policy or ast.get('runtime_config', {}).get('policy', 'balanced')
+    recorder = TraceRecorder(trace_path) if trace_path else None
+    runtime = SynRuntime(
+        real=real,
+        policy=resolved_policy,
+        trace_recorder=recorder,
+        max_concurrency=max_concurrency,
+        default_timeout=default_timeout,
+        default_retries=default_retries,
+    )
 
-    wf = next((b for b in orch['blocks'] if b['type'] == 'Workflow' and b['name'] == wf_name), None)
-    if not wf:
-        click.echo(f"Error: Workflow '{wf_name}' not found.")
-        return
+    try:
+        report = asyncio.run(
+            runtime.execute_workflow(ast, run_decl, mock=not real, fail_fast=not continue_on_error)
+        )
+    except ValueError as exc:
+        click.echo(f"Error: {exc}")
+        raise SystemExit(1)
 
-    click.echo(f"Running workflow '{wf_name}' in '{orch_name}' (real: {real})...")
-    data_flow = {}
-
-    # Policy precedence: CLI flag > runtime_config in AST > default 'balanced'
-    resolved_policy = policy
-    if not resolved_policy:
-        resolved_policy = ast.get('runtime_config', {}).get('policy', 'balanced')
-    click.echo(f"[SynAI] Policy: {resolved_policy}")
-    if len(G.nodes) > 0:
-        try:
-            order = list(nx.topological_sort(G))
-            click.echo(f"[SynAI] Topological order: {' -> '.join(order)}")
-        except nx.NetworkXUnfeasible:
-            click.echo("Error: Graph contains a cycle; aborting execution.")
-            return
-
-    runtime = SynRuntime(real=real, policy=resolved_policy)
-
-    async def _run_statements():
-        for stmt in wf['statements']:
-            if stmt['type'] == 'Intent':
-                input_data = data_flow.get(f"{stmt['agent']}_input", stmt.get('input', 'N/A'))
-                agent_config = next((a for block in orch['blocks'] if block['type'] == 'AgentsBlock' for a in block['agents'] if a['id'] == stmt['agent']), None)
-                if real and runtime:
-                    output = await runtime._llm_adapter(agent_config, stmt, input_data)
-                else:
-                    output = f"mock_result_{stmt['name']}({input_data})"
-                data_flow[f"{stmt['agent']}_output"] = output
-                click.echo(f"Executing intent {stmt['agent']}.{stmt['name']} (input: {input_data}) -> Output: {output}")
-            elif stmt['type'] == 'Connect':
-                from_data = data_flow.get(f"{stmt['from']}_output", 'N/A')
-                data_flow[f"{stmt['to']}_input"] = from_data
-                click.echo(f"Connecting {stmt['from']}.output -> {stmt['to']}.input (data: {from_data}, options: {stmt['options']})")
-
-    asyncio.run(_run_statements())
-    click.echo("Execution complete.")
+    click.echo(json.dumps(report, indent=2, ensure_ascii=False))
+    if report.get('status') != 'completed':
+        raise SystemExit(1)
 
 
 def _load_ast_file(file_path: str):

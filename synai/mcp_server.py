@@ -2,7 +2,7 @@
 """Stdlib JSON-RPC stdio MCP (Model Context Protocol) server for SynAI.
 
 The MCP transport itself uses Python stdlib only; the `synai` package installs
-runtime dependencies (lark, click, networkx, jsonschema, etc.) via setup.py.
+runtime dependencies (lark, click, networkx, jsonschema, etc.) via pyproject.toml.
 
 Implements JSON-RPC 2.0 over stdin/stdout (newline-delimited) exposing 7 tools:
 - synai_export_manifest (in-memory)
@@ -36,7 +36,7 @@ from .profiles import MODEL_PROFILES, resolve_model
 from .weave import build_synai
 from .weaver import weave_linker
 
-SERVER_INFO = {"name": "synai-mcp", "version": "1.12.0"}
+SERVER_INFO = {"name": "synai-mcp", "version": "1.13.0"}
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS: List[Dict[str, Any]] = [

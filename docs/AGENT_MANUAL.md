@@ -24,7 +24,7 @@ Operational manual for CLI agents (OpenCode, Blood agents, or custom scripts) in
 | `synai validate-effects <file> --allow llm,fs:read [--require-verifier-before fs:write,shell]` | Exit `1` if any agent exceeds allowed `needs` or misses a verifier predecessor | None |
 | `synai export-blood-stub <file> [--project] [-o]` | Emit clean-room `.blood` contract stub | None |
 | `synai run <val.synx> [--real] [--policy free] [--api-key] [--xai-key] [--google-key]` | Execute workflow (topological check, single event loop, mock by default) | Only with `--real` |
-| `synai-mcp` | Start stdio MCP server (stdlib JSON-RPC transport; `synai` package installs deps via `setup.py`) | None |
+| `synai-mcp` | Start stdio MCP server (stdlib JSON-RPC transport; `synai` package installs deps via `pyproject.toml`) | None |
 
 ## 3. MCP Stdio Server (`synai-mcp`)
 

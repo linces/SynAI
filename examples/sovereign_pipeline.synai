@@ -29,6 +29,7 @@ orchestrator "SovereignPipeline" {
     writer: LLM {
       model: "auto"
       capabilities: ["write", "format"]
+      needs: ["llm", "fs:write"]
     }
   }
 

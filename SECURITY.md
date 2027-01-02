@@ -4,8 +4,8 @@
 
 | Version | Supported |
 | :--- | :--- |
-| `1.12.x` | Yes |
-| `< 1.12` | No |
+| `1.13.x` | Yes |
+| `< 1.13` | No |
 
 ## Reporting a Vulnerability
 
@@ -24,7 +24,7 @@ You should receive an initial acknowledgment within 7 days.
 
 To set accurate expectations for integrators and runtime firewalls (such as **HOL Guard**, merged in [hashgraph-online/hol-guard#11351](https://github.com/hashgraph-online/hol-guard/pull/11351)):
 
-- **MCP stdio server (`synai-mcp`):** the JSON-RPC 2.0 transport uses Python stdlib only; the `synai` package installs runtime dependencies via `setup.py` / `pyproject.toml`.
+- **MCP stdio server (`synai-mcp`):** the JSON-RPC 2.0 transport uses Python stdlib only; the `synai` package installs runtime dependencies via `pyproject.toml` (with heavy LLM SDKs isolated under `[providers]`).
 - **Tool surface (`7` tools):**
   - `5` tools run in memory with no network calls or subprocesses: `synai_export_manifest`, `synai_route_profile`, `synai_generate_opencode_config`, `synai_validate_effects`, `synai_export_blood_stub`.
   - `synai_check_graph` writes a temporary file (`check_linked.synx`) inside `tempfile.TemporaryDirectory()`.
